@@ -231,6 +231,10 @@ class DocumentShapeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             rollout_doc.build_document({}, "OC_m3", StubStructure([1] * GROUPS), [], CATALOG)
 
+    def test_unsupported_agents_are_refused_by_the_generator(self):
+        with self.assertRaises(ValueError):
+            rollout.agent_family(object())
+
 
 if __name__ == "__main__":
     unittest.main()

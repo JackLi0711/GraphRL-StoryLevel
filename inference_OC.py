@@ -13,7 +13,7 @@ sys.path.append("RL/")
 sys.path.append("Visualization/")
 sys.path.append("NonlinearDynamicAnalysisSimulator/")
 
-from RL import environment, agent_OC, agent_OC_m3
+from RL import environment, agent_OC_m4
 from Visualization import plot, visualize
 from NonlinearDynamicAnalysisSimulator import load_simulator
 
@@ -23,11 +23,11 @@ def parse_args() -> Namespace:
  
 	# trained model path
 	parser.add_argument("--trained_model_path", type=Path, 
-		default="./Results/AdjustedMoreSections/RandomShape/OpenSees_RSA/2026_05_02__13_47_39__OC_LR5eN4_LossCoef_A10_C001_GJSD01_OptimEpoch5_Opt_Num4_Hor1_LinDecay01_Episode2000/models/model_HighestScore.pt"
+		default="./Results/AdjustedMoreSections/RandomShape/OpenSees_RSA/2026_06_08__09_21_19__OC_LR5eN4_LossCoef_OCA10_C001_B1H0Reg0Tar05_GJSD0_OptNum2_OptimEpo1_SyncFreq10_LinDecay01_Episode1000/models/model_HighestScore.pt"
 	)
 	# checkpoint directory
 	parser.add_argument("--ckpt_dir", type=Path, 
-		default="./Results/AdjustedMoreSections/RandomShape/OpenSees_RSA/2026_05_02__13_47_39__OC_LR5eN4_LossCoef_A10_C001_GJSD01_OptimEpoch5_Opt_Num4_Hor1_LinDecay01_Episode2000"
+		default="./Results/AdjustedMoreSections/RandomShape/OpenSees_RSA/2026_06_08__09_21_19__OC_LR5eN4_LossCoef_OCA10_C001_B1H0Reg0Tar05_GJSD0_OptNum2_OptimEpo1_SyncFreq10_LinDecay01_Episode1000"
 	)
 	# chances
 	parser.add_argument("--chances", type=int, default=0)
@@ -110,33 +110,41 @@ def main(args):
     node_feature_dim = 8 if args.add_geometry_feature else 5
     edge_feature_dim = 13 if args.add_response_feature else 11
     _agent_kwargs = {
+        # model
         "node_feature_dim": node_feature_dim,
         "edge_feature_dim": edge_feature_dim,
         "hidden_dim": args.hidden_dim,
         "num_layers": args.layer_num,
-        "lr": args.lr,
-        "use_lr_scheduler": args.use_lr_scheduler,
-        "gamma": args.gamma,
+        "use_bias": args.use_bias,
+        # PPO
         "use_gae": args.use_gae,
         "gae_tau": args.gae_tau,
         "target_kl": args.target_kl,
         "clip_eps": args.clip_eps,
+        "optimization_epoch": args.optimization_epoch,
+        # OC
+        "num_options": args.option_num,
         "entropy_weight_schedule": entropy_weight_schedule,
+        "epsilon_decay_schedule": straight_decay_schedule,
+        "actor_loss_type": args.actor_loss_type,
         "actor_loss_coef": args.actor_loss_coef,
         "critic_loss_coef": args.critic_loss_coef,
-        "max_grad_norm": args.max_grad_norm,
-        "optimization_epoch": args.optimization_epoch,
-        "num_options": args.option_num,
+        "beta_loss_coef": args.beta_loss_coef,
         "gjsd_loss_coef": args.gjsd_loss_coef,
-        "if_hierarchical": args.if_hierarchical if "if_hierarchical" in args else False,
-        "option_horizon": args.option_horizon if "option_horizon" in args else None,
+        "termination_reg": args.termination_reg,
+        "sync_target_freq": args.sync_target_freq,
+        # training
+        "lr": args.lr,
+        "use_lr_scheduler": args.use_lr_scheduler,
+        "gamma": args.gamma,
+        "max_grad_norm": args.max_grad_norm,
         "seed": args.random_seed,
         "logger": logger,
+        # NOTE: existing OC Runs store the legacy per-option actor weights and cannot be loaded yet (see issue #14)
         "pretrained_model_path": args.trained_model_path,
-        "device": device
+        "device": device,
     }
-    # agent_model = agent_OC.OptionCriticAgent(**_agent_kwargs)
-    agent_model = agent_OC_m3.OptionCriticAgent(**_agent_kwargs, epsilon_decay_schedule=straight_decay_schedule)
+    agent_model = agent_OC_m4.OptionCriticAgent(**_agent_kwargs)
 
     # Environment
     _env_kwargs = {
@@ -160,9 +168,6 @@ def main(args):
 
     # Visualize design process --> .png, .gif, .ipt
     # visualize.visualize_design_process(agent_model, env, logger, testing_structure=True, initial_design=None, chances=args.chances)
-
-    # Visualize t-SNE and cosine similarity between option policies --> .png
-    # visualize.visualize_option_policy(agent_model, env, logger, testing_structure=True, initial_design=None, option_idx=0)
 
     # Get inference time statistics
     geo_info_list = [

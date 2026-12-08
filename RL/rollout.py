@@ -13,7 +13,7 @@ import torch
 from copy import deepcopy
 from dataclasses import dataclass, field
 
-from RL import agent_DQN, agent_PPO, agent_OC, agent_OC_m3
+from RL import agent_DQN, agent_PPO
 
 
 @dataclass
@@ -41,15 +41,11 @@ class DesignStep:
 
 
 def agent_family(agent) -> str:
-    """'DQN', 'PPO', 'OC' or 'OC_m3'."""
+    """'DQN' or 'PPO'. Option-Critic is not supported yet (see issue #14)."""
     if isinstance(agent, agent_DQN.DeepQAgent):
         return "DQN"
     if isinstance(agent, agent_PPO.PPOAgent):
         return "PPO"
-    if isinstance(agent, agent_OC.OptionCriticAgent):
-        return "OC"
-    if isinstance(agent, agent_OC_m3.OptionCriticAgent):
-        return "OC_m3"
     raise ValueError("agent type not supported.")
 
 
@@ -70,16 +66,8 @@ def _decide(agent, family: str, state, infeasible_actions):
         logits, _, _, action, _ = agent.choose_action(state, infeasible_actions, greedy=True)
         vis_values = torch.softmax(logits, dim=-1).squeeze().detach().cpu().numpy()  # use action probabilities as vis values
         raw = logits.squeeze().detach().cpu().numpy()
-    elif family == "OC":
-        option_idx = 0
-        _, logits, _, _, action, _ = agent.choose_action(state, infeasible_actions, option_idx, greedy=True)
-        vis_values = torch.softmax(logits, dim=-1).squeeze().detach().cpu().numpy()
-        raw = logits.squeeze().detach().cpu().numpy()
-    else:  # OC_m3
-        option_idx, _ = agent.choose_option(state, greedy=True)
-        _, logits, _, _, action, _ = agent.choose_action(state, infeasible_actions, option_idx, greedy=True)
-        vis_values = torch.softmax(logits, dim=-1).squeeze().detach().cpu().numpy()
-        raw = logits.squeeze().detach().cpu().numpy()
+    else:
+        raise ValueError(f"agent family not supported: {family}")
     return int(action), option_idx, np.asarray(raw, dtype=float), vis_values
 
 

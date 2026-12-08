@@ -173,63 +173,6 @@ class CategoricalActorCritic(nn.Module):
         return logits, value
 
 
-class MultiOptionActorCritic(nn.Module):
-    def __init__(self, member_state_dim, hidden_dim, action_dim, num_options):
-        super().__init__()
-
-        self.num_options = num_options
-
-        # shared encoder（可簡單先 identity）
-        # self.encoder = nn.Sequential(
-        #     nn.Linear(member_state_dim, hidden_dim),
-        #     nn.ReLU(),
-        # )
-
-        # K 個 intra-option policies
-        self.intra_option_actors = nn.ModuleList([
-            nn.Linear(member_state_dim, action_dim, bias=False)
-            for _ in range(num_options)
-        ])
-
-        # critic（state-level）
-        self.critic = nn.Linear(member_state_dim, 1, bias=False)
-
-    def forward(self, edge_state: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        """
-        edge_state:
-            (num_actions, member_state_dim)
-            or (batch_size, num_actions, member_state_dim)
-
-        option_idx:
-            int or (batch_size,)
-        """
-
-        # encode each edge
-        # feat = self.encoder(edge_state)
-
-        # Actor: per-action logits
-        # logits for each option
-        logits_all = []
-        for actor in self.intra_option_actors:
-            logits_all.append(actor(edge_state).squeeze(-1))  # (num_actions,) or (batch_size, num_actions)
-
-        # stack logits for all options
-        logits_all = torch.stack(logits_all, dim=-2)  # (num_options, num_actions) or (batch_size, num_options, num_actions)
-
-        # select chosen option
-        # if edge_state.dim() == 2:
-        #     logits = logits_all[option_idx]  # (num_actions,)
-        # else:
-        #     logits = logits_all[torch.arange(edge_state.size(0)), option_idx]  # (batch_size, num_actions)
-        # print(f"{logits.shape = }")
-
-        # Critic: single state value
-        aggregated_state = torch.mean(edge_state, dim=-2)  # (member_state_dim,) or (batch_size, member_state_dim)
-        value = self.critic(aggregated_state)  # (1,) or (batch_size, 1)
-
-        return logits_all, value
-
-
 class OptionCritic(nn.Module):
     def __init__(self, member_state_dim, hidden_dim, action_dim, num_options, use_bias):
         super().__init__()

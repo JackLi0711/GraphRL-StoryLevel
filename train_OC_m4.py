@@ -16,7 +16,7 @@ sys.path.append("Visualization")
 sys.path.append("NonlinearDynamicAnalysisSimulator/")
 
 from RL import agent_OC_m4, environment, record
-from Visualization import plot, plot_PPO, plot_OC_m3, plot_OC_m4
+from Visualization import plot, plot_PPO, plot_OC_m4
 from NonlinearDynamicAnalysisSimulator import load_simulator
 
 
@@ -88,7 +88,6 @@ def parse_args() -> Namespace:
 	parser.add_argument("--beta_loss_coef", type=float, default=1.0)
 	parser.add_argument("--gjsd_loss_coef", type=float, default=0.0, help="coefficient for GJSD in loss calculation to encourage diverse options")
 	parser.add_argument("--termination_reg", type=float, default=0.0)
-	parser.add_argument("--if_hierarchical", action="store_true", default=False, help="whether to use hierarchical option-critic or flat style")
 	parser.add_argument("--sync_target_freq", type=int, default=10, help="synchronize target network with online network every sync_target_freq epochs")
 
     # Training
@@ -206,7 +205,6 @@ def main(args):
 		"beta_loss_coef": args.beta_loss_coef,
 		"gjsd_loss_coef": args.gjsd_loss_coef,
 		"termination_reg": args.termination_reg,
-		"if_hierarchical": args.if_hierarchical,
 		"sync_target_freq": args.sync_target_freq, 
 		# training
 		"lr": args.lr,
@@ -290,14 +288,14 @@ def main(args):
 	plot_PPO.plot_grad_norm(rec.grad_norms, args.ckpt_dir)
 	plot_PPO.plot_param_change(rec.param_changes, args.ckpt_dir)
 
-	plot_OC_m3.plot_testing_behaviors(rec, env._testing_structure.story_num, args.ckpt_dir)
-	plot_OC_m3.plot_advantage(rec.advantages, "advantage", args.ckpt_dir)
-	plot_OC_m3.plot_advantage(rec.beta_advantages, "advantage_beta", args.ckpt_dir)
-	plot_OC_m3.plot_entropy(rec.entropies, "entropy", args.ckpt_dir)
-	plot_OC_m3.plot_gjsd(rec.gen_js_divergences, args.option_num, args.ckpt_dir)
-	plot_OC_m3.plot_gjsd_return(rec.gen_js_divergences["test"], rec.testing_record["score"], args.test_frequency, args.option_num, args.ckpt_dir)
-	plot_OC_m3.plot_option_usage(rec.option_indices["train"], rec.option_rollout_lengths["train"], args.option_num, "train", args.ckpt_dir)
-	plot_OC_m3.plot_option_usage(rec.option_indices["test"], rec.option_rollout_lengths["test"], args.option_num, "test", args.ckpt_dir)
+	plot_OC_m4.plot_testing_behaviors(rec, env._testing_structure.story_num, args.ckpt_dir)
+	plot_OC_m4.plot_advantage(rec.advantages, "advantage", args.ckpt_dir)
+	plot_OC_m4.plot_advantage(rec.beta_advantages, "advantage_beta", args.ckpt_dir)
+	plot_OC_m4.plot_entropy(rec.entropies, "entropy", args.ckpt_dir)
+	plot_OC_m4.plot_gjsd(rec.gen_js_divergences, args.option_num, args.ckpt_dir)
+	plot_OC_m4.plot_gjsd_return(rec.gen_js_divergences["test"], rec.testing_record["score"], args.test_frequency, args.option_num, args.ckpt_dir)
+	plot_OC_m4.plot_option_usage(rec.option_indices["train"], rec.option_rollout_lengths["train"], args.option_num, "train", args.ckpt_dir)
+	plot_OC_m4.plot_option_usage(rec.option_indices["test"], rec.option_rollout_lengths["test"], args.option_num, "test", args.ckpt_dir)
 	
 	for name in ["train", "test"]:
 		option_indices = rec.option_indices[name] 

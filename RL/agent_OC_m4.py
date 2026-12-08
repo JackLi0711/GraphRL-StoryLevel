@@ -51,7 +51,6 @@ class OptionCriticAgent(Agent):
                  max_grad_norm: float,
                  optimization_epoch: int, 
                  num_options: int,
-                 if_hierarchical: bool,
                  epsilon_decay_schedule: Callable[[int], float],
                  sync_target_freq: float, 
                  use_gae: bool = False,
@@ -98,7 +97,6 @@ class OptionCriticAgent(Agent):
         self.max_grad_norm = max_grad_norm
         self.optimization_epoch = optimization_epoch
         self.num_options = num_options
-        self.if_hierarchical = if_hierarchical
         self.epsilon_decay_schedule = epsilon_decay_schedule
         self.sync_target_freq = sync_target_freq
 
@@ -347,12 +345,8 @@ class OptionCriticAgent(Agent):
 
         # ===== Option-Critic return / advantage calculation =====
         # Bootstrap from target network using U(s',o) = (1-beta(s',o))*Q(s',o) + beta(s',o)*max_o Q(s',o).
-        if len(self.storage.option_rollout_length) == 0:
-            # flat training
-            option_rollout_lengths = [1 for _ in self.storage.reward]
-        else:
-            # hierarchical training
-            option_rollout_lengths = [max(1, int(k)) for k in self.storage.option_rollout_length]
+        # flat option-critic: every Design Step is one option step, so the SMDP discount is gamma ** 1
+        option_rollout_lengths = [1 for _ in self.storage.reward]
 
         with torch.no_grad():
             ret = torch.tensor(0.0, device=self.device)
@@ -653,176 +647,6 @@ def _flat_testing(agent: OptionCriticAgent,
     return score
 
 
-def _hierarchical_training(agent: OptionCriticAgent,
-                           env: Environment,
-                           rec: Record,
-                           logger: logging.Logger) -> float:
-    structure = env.reset()
-    rec.record_in_beginning(structure, testing=False)
-    graph = structure.graph.clone()
-    score = 0
-    done = False
-    prev_option = 0
-    is_initial_state = True
-    option_rollout_length = 0
-    while not done:
-        original_structure = deepcopy(structure)
-
-        with torch.no_grad():
-            graph = graph.to(agent.device)
-            state = agent.gnn.forward(graph.x, graph.edge_index, graph.edge_attr, None, structure.aux["story_batch"].to(agent.device), None)
-        option_idx, option_value, beta, beta_prev, epsilon = agent.sample_option(state, prev_option, is_initial_state)
-        gjsd, logits, value, beta, entropy, action, log_prob = agent.choose_action(state, structure.already_minimum_section_story_indexes, option_idx)
-        
-        if (option_idx != prev_option) or is_initial_state:
-            initial_logits, initial_value, initial_beta, initial_action = logits, value, beta, action
-            initial_gjsd, initial_entropy, initial_log_prob = gjsd, entropy, log_prob
-            print(f"{option_value - initial_value = }")
-        member_category = structure.story_level_categories[action]
-        update_story = (action % structure.story_num) + 1
-        print(f"-----episode: {agent._number_episodes+1:4d}, timestep: {agent._number_timesteps+1:3d}, story_level_sections: {structure.story_level_sections}, option: {option_idx:2d}, beta: {beta:.4f}, prev_option: {prev_option:2d}, prev_beta: {beta_prev:.4f}, action: {action:3d} [{update_story}F {member_category}]")
-
-        # cheap update (no analysis)            
-        structure, _ = env.cheap_step(structure, action)
-        graph = structure.graph.clone()
-        agent._number_timesteps += 1
-        option_rollout_length += 1 if (option_idx == prev_option) or is_initial_state else 0
-
-        # expensive update (with analysis) when the same option rollout ends
-        if (option_idx != prev_option) or np.all(np.array(structure.story_level_sections) == 0):
-            structure, reward, done, fail_name, fail_reason = env.expensive_step(structure)
-            score += reward
-            logger.info(f"episode: {agent._number_episodes+1:4d}, timestep: {agent._number_timesteps:3d}, option: {option_idx:2d}, reward: {reward:4f}, score: {score:.4f}")
-
-            transition = {
-                # Actor-Critic
-                "graph": original_structure.graph.clone(),
-                "logits": initial_logits,
-                "value": initial_value,
-                "entropy": initial_entropy,
-                "action": initial_action,
-                "log_prob": initial_log_prob,
-                "next_graph": structure.graph.clone(),
-                "reward": reward,
-                "done": done,
-                "infeasible_actions": torch.tensor([True if i in original_structure.already_minimum_section_story_indexes else False for i in range(state.shape[0])], dtype=torch.bool),
-                "aux": original_structure.aux,
-                # Option-Critic
-                "option_idx": option_idx,
-                "prev_option": prev_option,
-                "init_state": is_initial_state,
-                "eps": epsilon,
-                "beta": initial_beta,
-                "beta_prev": beta_prev,
-                "option_value": option_value,
-                "gen_js_divergence": initial_gjsd,
-                "option_rollout_length": option_rollout_length,
-            }
-            agent.storage.store(transition)
-            graph = structure.graph.clone()
-            option_rollout_length = 1
-
-        prev_option = option_idx
-        is_initial_state = False
-
-    _update_and_record(agent, rec)
-
-    final_structure = structure if fail_reason == "minimum_section" else original_structure
-    logger.info("---> Constraint not satisfied, found optimal section at previous timestep")
-    logger.info(f"{final_structure.story_level_sections = }")
-    logger.info(f"Episode: {agent._number_episodes:4d}, fail name: {fail_name}, fail reason: {fail_reason}")
-
-    rec.record_in_end(final_structure, env, testing=False)
-
-    score = sum(env.reward_record)
-    return score
-
-def _hierarchical_testing(agent: OptionCriticAgent,
-                          env: Environment,
-                          rec: Record,
-                          logger: logging.Logger) -> float:
-    structure = env.reset(testing=True)
-    rec.record_in_beginning(structure, testing=True)
-    graph = structure.graph.clone()
-    score = 0
-    timestep = 0
-    done = False
-    prev_option = 0
-    is_initial_state = True
-    option_rollout_length = 0
-    while not done:
-        original_structure = deepcopy(structure)
-
-        with torch.no_grad():
-            graph = graph.to(agent.device)
-            state = agent.gnn.forward(graph.x, graph.edge_index, graph.edge_attr, None, structure.aux["story_batch"].to(agent.device), None)
-        option_idx, option_value, beta, beta_prev, epsilon = agent.sample_option(state, prev_option, is_initial_state, greedy=True)
-        gjsd, logits, value, beta, entropy, action, log_prob = agent.choose_action(state, structure.already_minimum_section_story_indexes, option_idx, greedy=True)
-        
-        if (option_idx != prev_option) or is_initial_state:
-            initial_logits, initial_value, initial_beta, initial_action = logits, value, beta, action
-            initial_gjsd, initial_entropy, initial_log_prob = gjsd, entropy, log_prob
-            print(f"{option_value - initial_value = }")
-        member_category = structure.story_level_categories[action]
-        update_story = (action % structure.story_num) + 1
-        print(f"*****Testing Episode, timestep: {timestep+1:3d}, story_level_sections: {structure.story_level_sections}, option: {option_idx:2d}, beta: {beta:.4f}, prev_option: {prev_option:2d}, prev_beta: {beta_prev:.4f}, action: {action:3d} [{update_story}F {member_category}]")
-
-        # cheap update (no analysis)            
-        structure, _ = env.cheap_step(structure, action)
-        graph = structure.graph.clone()
-        timestep += 1
-        option_rollout_length += 1 if (option_idx == prev_option) or is_initial_state else 0
-
-        # expensive update (with analysis) when the same option rollout ends
-        if (option_idx != prev_option) or np.all(np.array(structure.story_level_sections) == 0):
-            structure, reward, done, fail_name, fail_reason = env.expensive_step(structure)
-            score += reward
-            logger.info(f"*****Testing, timestep: {timestep:3d}, option: {option_idx:2d}, reward: {reward:4f}, score: {score:.4f}")
-
-            transition = {
-                # Actor-Critic
-                "graph": original_structure.graph.clone(),
-                "logits": initial_logits,
-                "value": initial_value,
-                "entropy": initial_entropy,
-                "action": initial_action,
-                "log_prob": initial_log_prob,
-                "next_graph": structure.graph.clone(),
-                "reward": reward,
-                "done": done,
-                "infeasible_actions": torch.tensor([True if i in original_structure.already_minimum_section_story_indexes else False for i in range(state.shape[0])], dtype=torch.bool),
-                "aux": original_structure.aux,
-                # Option-Critic
-                "option_idx": option_idx,
-                "prev_option": prev_option,
-                "init_state": is_initial_state,
-                "eps": epsilon,
-                "beta": initial_beta,
-                "beta_prev": beta_prev,
-                "option_value": option_value,
-                "gen_js_divergence": initial_gjsd,
-                "option_rollout_length": option_rollout_length,
-            }
-            agent.storage.store(transition)
-            graph = structure.graph.clone()
-            option_rollout_length = 1
-
-        prev_option = option_idx
-        is_initial_state = False
-
-    _record_testing_rollout(agent, rec)
-
-    final_structure = structure if fail_reason == "minimum_section" else original_structure
-    logger.info("---> Constraint not satisfied, found optimal section at previous timestep")
-    logger.info(f"{final_structure.story_level_sections = }")
-    logger.info(f"Testing, fail name: {fail_name}, fail reason: {fail_reason}")
-
-    rec.record_in_end(final_structure, env, testing=True)
-
-    score = sum(env.reward_record)
-    return score
-
-
 def _update_and_record(agent: OptionCriticAgent, rec: Record):
     all_betas = []
     all_values = []
@@ -944,23 +768,15 @@ def train(agent: OptionCriticAgent,
           logger: logging.Logger):
 
     for i in range(train_episode_num):
-        if agent.if_hierarchical:
-            score = _hierarchical_training(agent, env, rec, logger)
-        else:
-            score = _flat_training(agent, env, rec, logger)
+        score = _flat_training(agent, env, rec, logger)
         logger.critical(f"Training Episode: {i+1}, score: {score:.3f}")
         logger.critical(f"Training Episode: {i+1}, saved_material: {sum(env.saved_material_record):.3f}, saved_material_SCWB: {sum(env.saved_material_record_SCWB):.3f}")
         logger.critical(f"Training Episode: {i+1}, total_reduction_amount: {env.material_usage_record[0] - env.material_usage_record[-1]:.3f}\n\n\n")
 
         if (i+1) % test_frequency == 0:
             for j in range(test_episode_num):
-                if agent.if_hierarchical:
-                    agent.logger.critical(f"Testing with learned option-selection policy...")
-                    test_score = _hierarchical_testing(agent, env, rec, logger)
-                    logger.critical(f"Testing Episode: {j+1}, Learned Option Policy")
-                else:
-                    test_score = _flat_testing(agent, env, rec, logger)
-                    logger.critical(f"Testing Episode: {j+1}, Learned Option Policy")
+                test_score = _flat_testing(agent, env, rec, logger)
+                logger.critical(f"Testing Episode: {j+1}, Learned Option Policy")
                 logger.critical(f"score: {test_score:.3f}")
                 logger.critical(f"saved_material: {sum(env.saved_material_record):.3f}, saved_material_SCWB: {sum(env.saved_material_record_SCWB):.3f}")
                 logger.critical(f"total_reduction_amount: {env.material_usage_record[0] - env.material_usage_record[-1]:.3f}\n\n\n")
