@@ -103,13 +103,10 @@ def plot_option_margin(option_values: list[list[list[float]]], test_frequency: i
     plt.close()
 
 
-# ===== moved from plot_OC_m3 (retired) =====
 def plot_testing_behaviors(rec: Record, story_num: int, save_dir: Path, save=True) -> None:
     train_scores = rec.training_record["score"]
     test_scores = rec.testing_record["score"]
     test_actions = rec.testing_record["action"]
-    test_option_indices = rec.option_indices["test"]
-    test_option_rollout_lengths = rec.option_rollout_lengths["test"]
 
     action_types = []
     for action in test_actions:
@@ -126,35 +123,12 @@ def plot_testing_behaviors(rec: Record, story_num: int, save_dir: Path, save=Tru
     test_episodes = np.arange(1, len(test_scores)+1, 1) * int(len(train_scores) / len(test_scores))
     color_mapping = {'xdir-beam': 'dodgerblue', 'zdir-beam': 'yellowgreen', 'out-col': 'orange', 'in-col': 'red'}
     bar_width = 3
-    for i, (types, option_indices, option_rollout_lengths) in enumerate(zip(action_types, test_option_indices, test_option_rollout_lengths)):
+    for i, types in enumerate(action_types):
         x = test_episodes[i]
         for j, type in enumerate(types):
             color = color_mapping[type]
             ax1.bar(x, 1, color=color, width=bar_width, bottom=j, zorder=1)
         
-        if len(option_rollout_lengths) == 0: 
-            # flat testing: one option index --> one env.expensive_step()
-            groups = []
-            # group consecutive equal option indices
-            for idx, opt in enumerate(option_indices):
-                if not groups or groups[-1][0] != opt:
-                    groups.append([opt, idx, idx+1])
-                else:
-                    groups[-1][2] = idx+1
-        else: 
-            # hierarchical testing: one option index --> multiple env.expensive_step()
-            groups = []
-            start = 0
-            for idx, (opt, roll_len) in enumerate(zip(option_indices, option_rollout_lengths)):
-                groups.append([opt, start, start+roll_len])
-                start += roll_len
-
-        # for opt, start, end in groups:
-        #     height = end - start
-        #     if height != 0:
-        #         rect = Rectangle((x-bar_width/2, start), bar_width, height, fill=False, edgecolor='black', linewidth=1.2, zorder=3)
-        #         ax1.add_patch(rect)
-        #         ax1.text(x, start+height/2, str(opt), ha='center', va='center', color='black', fontsize=10, zorder=4)
     ax1.set_xlabel('Trained Episode', fontsize=16)
     ax1.set_ylabel('Iteration', fontsize=16)
     ax1.tick_params(labelsize=14)
