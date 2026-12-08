@@ -1,9 +1,12 @@
-import json
-import numpy as np
-from pathlib import Path
+from __future__ import annotations
 
-from Structure.structure import Structure
-from RL.environment import Environment
+import json
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # type hints only: importing these pulls in the structural analysis stack
+    from Structure.structure import Structure
+    from RL.environment import Environment
 
 
 class Record:

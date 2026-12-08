@@ -15,7 +15,7 @@ sys.path.append("Structure/")
 sys.path.append("Visualization")
 sys.path.append("NonlinearDynamicAnalysisSimulator/")
 
-from RL import agent_DQN, environment, record
+from RL import agent_DQN, environment, training
 from Visualization import plot, visualize
 from NonlinearDynamicAnalysisSimulator import load_simulator
 
@@ -230,28 +230,18 @@ def main(args):
 	}
 	env = environment.Environment(**_env_kwargs)
 
-	# Record
-	rec = record.Record(additional_info={
-		"learn_losses": [[]],
-		"Q_values": [[], []],  # Q_values[0] for training, Q_values[1] for testing
-	})
-	
 	# Training
-	_train_kwargs = {
-		"agent": agent_model,
-		"env": env,
-		"rec": rec,
-		"number_episodes": args.num_episode,
-		"logger": logger,
-	}
-	agent_DQN.train(**_train_kwargs)
+	adapter = agent_DQN.DQNAdapter(agent_model)
+	schedule = training.Schedule(num_episodes=args.num_episode, test_frequency=args.test_frequency)
+	rec = training.train(adapter, env, args.ckpt_dir, schedule, logger)
+	agent_records = adapter.records()  # learn_losses, Q_values (Q_values[0] for training, Q_values[1] for testing)
 
 	logger.critical(f"Minimum Material Usage: {np.min(rec.testing_record['final_volume']):.3f} m3, Story Level Sections: {rec.testing_record['final_design'][np.argmin(rec.testing_record['final_volume'])]}")
 	logger.critical(f"Highest Score: {np.max(rec.testing_record['score']):.3f}, Story Level Sections: {rec.testing_record['final_design'][np.argmax(rec.testing_record['score'])]}")
 
 	plot.plot_reward(rec.training_record["score"], rec.testing_record["score"], args.ckpt_dir)
-	plot.plot_loss(rec.learn_losses, args.ckpt_dir)
-	plot.plot_Qvalues(rec.Q_values, args.ckpt_dir)
+	plot.plot_loss(agent_records["learn_losses"], args.ckpt_dir)
+	plot.plot_Qvalues(agent_records["Q_values"], args.ckpt_dir)
 	plot.plot_fail_names(rec.training_record["fail_name"], rec.testing_record["fail_name"], args.ckpt_dir)
 	plot.plot_fail_reasons(rec.training_record["fail_reason"], rec.testing_record["fail_reason"], args.ckpt_dir)	
 	plot.plot_test_behaviors(rec, env, args.ckpt_dir)

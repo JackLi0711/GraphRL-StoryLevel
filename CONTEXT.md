@@ -44,7 +44,8 @@ _Avoid_: probability（當指 DQN 時）, score, attention
 _Avoid_: dynamic check, 時歷分析
 
 **Testing Point**:
-訓練期間，每隔固定的訓練 episode 數，以 greedy 策略在 Testing Geometry 上進行的一次測試（一個 episode）。
+訓練期間，每隔固定的訓練 episode 數，以 greedy 策略進行的一次測試（一個 episode）。
+測試結構由環境設定決定：`structure_shape=random` 時才是 Testing Geometry；`fixed`、`small_random` 時是環境內建的 3×3 跨、3 層結構。
 與 Rollout 不同：Testing Point 發生在訓練過程中。
 _Avoid_: test step, evaluation, 測試回合
 

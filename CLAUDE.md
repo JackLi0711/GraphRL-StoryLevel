@@ -10,7 +10,7 @@
 - Python 用 conda 環境 `pytorch`（唯一同時裝了 torch、torch_geometric、openseespy 的環境，已裝 pytest）；所有指令與測試的 cwd＝repo 根目錄。
 - 訓練：`train.py`（DQN）、`train_PPO.py`、`train_OC.py`（OC）；推論：`inference.py`、`inference_PPO.py`、`inference_OC.py`。
 - 測試（不跑 OpenSees、不讀 `Results/`）：
-  - `python -m pytest tools/checkpoint_index/tests tools/rollout_demo/tests`
+  - `python -m pytest RL/tests tools/checkpoint_index/tests tools/rollout_demo/tests`（`RL/tests`：訓練模組的 Seam A，假環境＋假 adapter）
   - checkpoint index 與 Rollout 展示頁的 jsdom 測試：在各自的 `tests/` 底下 `npm test`
 - 縮短版 Run（真環境、10 回合）用來確認訓練、Testing Point、存檔正常產出，不取代測試。
 

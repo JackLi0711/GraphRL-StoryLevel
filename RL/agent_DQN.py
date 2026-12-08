@@ -12,13 +12,14 @@ import json
 import logging
 import numpy as np
 from copy import deepcopy
+from pathlib import Path
 from typing import Tuple, List, Dict, Callable
 sys.path.append("../Structure")
 
 import RL.model as model
 import RL.buffer as buffer
 import RL.q_algorithm as q_algorithm
-from RL.record import Record
+from RL.training import GreedyDecision, Transition
 from RL.environment import Environment
 from RL.model import synchronize_q_networks, soft_update_q_network_parameters
 
@@ -380,8 +381,7 @@ class DeepQAgent(Agent):
 
 
 
-    def save_model(self, env: Environment, name: str) -> None:
-        save_model_path = env.checkpoint_dir / "models" / f"model_{name}.pt"
+    def save_model(self, save_model_path: Path) -> None:
         torch.save({
             'gnn': self.gnn.state_dict(),
             'online_q_network': self.online_q_network.state_dict(),
@@ -397,6 +397,83 @@ class DeepQAgent(Agent):
         self.online_q_network.load_state_dict(checkpoint['online_q_network'])    
         self.target_q_network.load_state_dict(checkpoint['target_q_network'])    
         self.logger.info(f"model are loaded from {model_path}")
+
+
+
+
+class DQNAdapter:
+    """
+    DeepQAgent (Vanilla or Dueling) as an algorithm adapter of the training module (RL/training.py).
+
+    The update conditions stay in DeepQAgent.step (experience-adding frequency, buffer threshold, update frequency);
+    testing-mode experience is not stored and triggers no update, as before.
+    Records (unchanged structure): learn_losses = one list of step losses per training episode (plus a trailing []),
+    Q_values = [training, testing], the first positive Q value of each episode.
+    """
+    def __init__(self, agent: DeepQAgent) -> None:
+        self.agent = agent
+        self._learn_losses = [[]]
+        self._Q_values = [[], []]
+        self._episode_q = 0
+        self._action_num = None
+
+    def reset(self, testing: bool) -> None:
+        self._episode_q = 0
+
+    def _state(self, structure) -> torch.Tensor:
+        with torch.no_grad():
+            graph = structure.graph.clone().to(self.agent.device)
+            state = self.agent.gnn.forward(graph.x, graph.edge_index, graph.edge_attr, None, structure.aux["story_batch"].to(self.agent.device), None)
+        self._action_num = state.shape[0]
+        return state
+
+    def _infeasible_actions(self, structure) -> List[int]:
+        dont_select_story_member_indexes = structure.restrict_action_space() if self.agent.restrict_action else []
+        return list(set(structure.already_minimum_section_story_indexes + dont_select_story_member_indexes))
+
+    def _track_q(self, q_val: float) -> None:
+        if self._episode_q == 0 and q_val > 0: self._episode_q = q_val  # Q-value of the first timestep
+
+    def explore(self, structure) -> int:
+        action, q_val = self.agent.choose_action(self._state(structure), self._infeasible_actions(structure))
+        self._track_q(q_val)
+        return action
+
+    def greedy(self, structure) -> GreedyDecision:
+        state = self._state(structure)
+        action, q_val = self.agent.choose_action(state, self._infeasible_actions(structure), greedy=True)
+        self._track_q(q_val)
+        with torch.no_grad():
+            q_values = self.agent.online_q_network(state).squeeze().detach().cpu().numpy()
+        q_range = np.max(q_values) - np.min(q_values)
+        vis_values = (q_values - np.min(q_values)) / q_range if q_range > 0 else np.zeros_like(q_values)  # normalize q_values to [0, 1]
+        return GreedyDecision(action=int(action), option=None, raw_preference=q_values, vis_values=vis_values)
+
+    def observe(self, transition: Transition, testing: bool) -> None:
+        if testing:
+            return
+        next_infeasible = self._infeasible_actions(transition.structure_after)
+        infeasible_actions = np.array([True if i in next_infeasible else False for i in range(self._action_num)], dtype=bool)
+        loss = self.agent.step(transition.structure_before.graph.clone(), transition.action, transition.reward,
+                               transition.structure_after.graph.clone(), transition.done, infeasible_actions,
+                               transition.structure_after.aux)
+        self._learn_losses[-1].append(loss)
+
+    def end_episode(self, testing: bool) -> None:
+        if testing:
+            self._Q_values[1].append(self._episode_q)
+        else:
+            self._Q_values[0].append(self._episode_q)
+            self._learn_losses.append([])
+
+    def save(self, path) -> None:
+        self.agent.save_model(path)
+
+    def load(self, path) -> None:
+        self.agent.load_model(path)
+
+    def records(self) -> Dict[str, list]:
+        return {"learn_losses": self._learn_losses, "Q_values": self._Q_values}
 
 
 
@@ -634,122 +711,6 @@ class JapanDeepQAgent():
 
 
 
-def _train_an_episode(agent: DeepQAgent, 
-                      env: Environment, 
-                      rec: Record,
-                      logger: logging.Logger) -> float:
-    """Train the agent until the agent meets the terminal state."""
-    structure = env.reset()  # generate a new random graph
-    rec.record_in_beginning(structure, testing=False)
-    graph = structure.graph.clone()
-    score = 0
-    done = False
-    q = 0
-    while not done:
-        original_structure = deepcopy(structure)
-        # select and perform an action
-        with torch.no_grad():
-            graph = graph.to(agent.device)
-            state = agent.gnn.forward(graph.x, graph.edge_index, graph.edge_attr, None, structure.aux["story_batch"].to(agent.device), None)
-        
-        dont_select_story_member_indexes = structure.restrict_action_space() if agent.restrict_action else []
-        infeasible_actions = list(set(structure.already_minimum_section_story_indexes + dont_select_story_member_indexes))
-        action, q_val = agent.choose_action(state, infeasible_actions)
-        member_category = structure.story_level_categories[action]
-        update_story = (action % structure.story_num) + 1
-        print(f"\n-----episode: {agent._number_episodes+1:4d}, timestep: {agent._number_timesteps+1:3d}, story_level_sections: {structure.story_level_sections}, action: {action:3d} [{update_story}F {member_category}]")
-        
-        structure, reward, done, fail_name, fail_reason = env.step(structure, action)
-        score += reward
-        logger.info(f"episode: {agent._number_episodes+1:4d}, timestep: {agent._number_timesteps+1:3d}, action: {action:3d}, reward: {reward:4f},  acculmulate_score: {score:.4f} [ORIGINAL]")
-        
-        if env.saved_material_record_SCWB[-1] != 0:
-            actions_SCWB = '_'.join([str(a) for a in env.update_actions_record_SCWB[-1]])
-            saved_material_SCWB = env.saved_material_record_SCWB[-1]
-            cumulative_saved_material_SCWB = sum(env.saved_material_record_SCWB)
-            logger.info(f"episode: {agent._number_episodes+1:4d}, timestep: {agent._number_timesteps+1:3d}, action: {actions_SCWB}, reward_volume: {saved_material_SCWB:4f},  acculmulate_score_volume: {cumulative_saved_material_SCWB:.4f} [SCWB]")
-        
-        if q == 0 and q_val > 0: q = q_val  # Q-value of the first timestep
-
-        # get next state and save experience
-        next_graph = structure.graph.clone()
-        dont_select_story_member_indexes = structure.restrict_action_space() if agent.restrict_action else []
-        dont_select_story_indexes = list(set(structure.already_minimum_section_story_indexes + dont_select_story_member_indexes))
-        infeasible_actions = np.array([True if i in dont_select_story_indexes else False for i in range(state.shape[0])], dtype=bool)
-        loss = agent.step(graph, action, reward, next_graph, done, infeasible_actions, structure.aux)
-        rec.learn_losses[-1].append(loss)
-
-        graph = next_graph.clone()
-    
-    rec.Q_values[0].append(q)
-    rec.learn_losses.append([])
-
-    final_structure = structure if fail_reason == "minimum_section" else original_structure
-    final_story_level_sections = final_structure.story_level_sections
-    logger.info("---> Constraint not satisfied, found optimal section at previous timestep")
-    logger.info(f"{final_story_level_sections = }")
-    logger.info(f"Episode: {agent._number_episodes:4d}, fail name: {fail_name}, fail reason: {fail_reason}")
-    
-    rec.record_in_end(final_structure, env, testing=False)
-
-    score = sum(env.reward_record)
-    return score
-
-
-def _testing(agent: DeepQAgent, 
-             env: Environment, 
-             rec: Record,
-             logger: logging.Logger) -> float:
-    """Test agent's performance with prescribed condition and greedy policy."""
-    structure = env.reset(testing=True)  # generate a fix-shaped structure
-    rec.record_in_beginning(structure, testing=True)
-    graph = structure.graph.clone()
-    score = 0
-    timestep = 0
-    done = False
-    q = 0
-    while not done:
-        original_structure = deepcopy(structure)
-        # select and perform an action
-        with torch.no_grad():
-            graph = graph.to(agent.device)
-            state = agent.gnn.forward(graph.x, graph.edge_index, graph.edge_attr, None, structure.aux["story_batch"].to(agent.device), None)
-
-        dont_select_story_member_indexes = structure.restrict_action_space() if agent.restrict_action else []
-        infeasible_actions = list(set(structure.already_minimum_section_story_indexes + dont_select_story_member_indexes))
-        action, q_val = agent.choose_action(state, infeasible_actions, greedy=True)
-        member_category = structure.story_level_categories[action]
-        update_story = (action % structure.story_num) + 1
-        print(f"\n*****Testing Episode, story_level_sections: {structure.story_level_sections}, action: {action:3d} [{update_story}F {member_category}]")
-        
-        structure, reward, done, fail_name, fail_reason = env.step(structure, action)
-        score += reward
-        timestep += 1
-        logger.info(f"*****Testing Episode, timestep: {timestep:3d}, action: {action:3d}, reward: {reward:4f},  acculmulate_score: {score:.4f} [ORIGINAL]")
-
-        if q == 0 and q_val > 0: q = q_val  # Q-value of the first timestep
-        if env.saved_material_record_SCWB[-1] != 0:
-            actions_SCWB = '_'.join([str(a) for a in env.update_actions_record_SCWB[-1]])
-            saved_material_SCWB = env.saved_material_record_SCWB[-1]
-            cumulative_saved_material_SCWB = sum(env.saved_material_record_SCWB)
-            logger.info(f"*****Testing Episode, timestep: {timestep:3d}, action: {actions_SCWB}, reward_volume: {saved_material_SCWB:4f},  acculmulate_score_volume: {cumulative_saved_material_SCWB:.4f} [SCWB]")
-    
-        graph = structure.graph.clone()  # get next state
-
-    rec.Q_values[1].append(q)
-
-    final_structure = structure if fail_reason == "minimum_section" else original_structure
-    test_final_story_level_sections = final_structure.story_level_sections
-    logger.info("---> Constraint not satisfied, found optimal section at previous timestep")
-    logger.info(f"{test_final_story_level_sections = }")
-    logger.info(f"Testing, fail name: {fail_name}, fail reason: {fail_reason}")
-
-    rec.record_in_end(final_structure, env, testing=True)
-    
-    score = sum(env.reward_record)
-    return score
-
-
 def _inference(agent: DeepQAgent, 
                env: Environment,
                chances: int,
@@ -809,35 +770,3 @@ def _inference(agent: DeepQAgent,
     logger.info(list(structure.member_section_dict.values()))
     logger.info(f"testing, fail name: {fail_name}, fail reason: {fail_reason}")
     return score
-
-
-
-
-def train(agent: DeepQAgent,
-          env: Environment,
-          rec: Record,
-          number_episodes: int,
-          logger: logging.Logger):
-    """Reinforcement learning training loop."""
-
-    for i in range(number_episodes):
-        score = _train_an_episode(agent, env, rec, logger)
-        logger.critical(f"Episode: {i+1}, score: {score:.3f}")
-        logger.critical(f"Episode: {i+1}, saved_material: {sum(env.saved_material_record):.3f}, saved_material_SCWB: {sum(env.saved_material_record_SCWB):.3f}")
-        logger.critical(f"Episode: {i+1}, total_reduction_amount: {env.material_usage_record[0] - env.material_usage_record[-1]:.3f}\n\n\n")
-
-        if (i+1) % agent._test_frequency == 0:
-            test_score = _testing(agent, env, rec, logger)
-            logger.critical(f"Testing, score: {test_score:.3f}")
-            logger.critical(f"Testing, saved_material: {sum(env.saved_material_record):.3f}, saved_material_SCWB: {sum(env.saved_material_record_SCWB):.3f}")
-            logger.critical(f"Testing, total_reduction_amount: {env.material_usage_record[0] - env.material_usage_record[-1]:.3f}\n\n\n")
-            
-            rec.output(env.checkpoint_dir)
-
-            if np.argmin(rec.testing_record["final_volume"]) == len(rec.testing_record["final_volume"])-1: 
-                agent.save_model(env, name="MinimumUsage")
-            if np.argmax(rec.testing_record["score"]) == len(rec.testing_record["score"])-1: 
-                agent.save_model(env, name="HighestScore")
-            if (i+1) % 50 == 0: 
-                agent.save_model(env, name=f"Episode{str(i+1)}")
-
