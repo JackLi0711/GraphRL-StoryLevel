@@ -80,9 +80,21 @@ PISA 只能在 Windows 上執行，模型訓練無法搬到 Linux server，大�
 
 ### 7. 更換 RL 演算法：DDQN → PPO → OC
 
-- DDQN（Double DQN）：自 `TaiModifiedModel`（#3–#6）起即使用；#7、#8 是之後在 `RandomShape/OpenSees_RSA/DQN_Experiment_Jack/` 的 DDQN 實驗（Run 名稱中的 `DouDQN`）。
-- PPO：`20b2adc`（2026-02-20）起（#9、#10）
-- Option-Critic（OC）：`564aca0`（2026-04-07）起（#11、#12）
+2025-12-30 的會議盤點現況並訂出路線圖，各步驟的完成日（會議紀錄）、程式與對應的 Run 如下。
+Run 皆在 `RandomShape/OpenSees_RSA/` 底下，對應關係由 Run 的訓練參數、輸出檔與 log 判斷。
+
+| 步驟 | 完成日 | 程式（commit） | 對應 Run |
+|---|---|---|---|
+| 0. DDQN | 2025-12-30 前 | `RL/agent_DQN.py`（Double Q-learning 自 `d2d2feb` 即有） | `TaiModifiedModel`（#3–#6）；`DQN_Experiment_Jack/` 的 `DouDQN`（#7、#8） |
+| 1. Dueling DDQN | 2025-12-30 前 | `--model_type Dueling`，首次 commit 於 `20b2adc`（2026-02-20） | `DQN_Experiment_Jack/` 的 `DuelDouDQN`（2026-01-13、01-17、02-14） |
+| 2／3a. PPO（discrete actor-critic：π(a\|s)、V(s)） | 2026-03-17 | `RL/agent_PPO.py`，`20b2adc`（2026-02-20）、推論 `c29c5f8`（2026-03-17） | 2026-02-03 起的 PPO Run；#9、#10 |
+| 3b. 多個 intra-option policy：π_ω(a\|s) | 2026-04-07 | `RL/agent_OC.py`，`564aca0`（2026-04-07）、`37fcb55`（2026-05-02） | 2026-03-31 至 04-22，共 13 個 |
+| 3c. Option-value critic：Q_Ω(s,ω) | 2026-05-06 | `RL/agent_OC_m3.py`，`d9e4c02`（2026-05-08） | 2026-04-29 至 05-06，共 4 個 |
+| 3d. Termination function：β_ω(s) | 2026-06-04 | `RL/agent_OC_m4.py`，`f6dfd35`（2026-07-27） | 2026-05-15 至 06-11，共 12 個；#11、#12 |
+
+- 3b 的 option 為隨機均勻選取、不學習，測試時逐一測每個 option；3c 起以 ε-greedy 依 Q_Ω 選 option，測試學到的 option 策略；3d 再加上學習的 β 決定何時切換 option。
+- commit 常晚於實際使用（3d 晚 1–2 個月），commit 只是當時程式的快照，不等於各 Run 執行的版本（#11、#12 見註腳 ⁴）。
+- 2025-11-10 至 2026-02-20 之間 repo 沒有 commit，DDQN 與 Dueling DDQN 的實驗程式在這段期間未入版控。
 
 ## 關鍵 Run
 
