@@ -37,6 +37,12 @@ _Avoid_: failed episode, invalid action
 PPO 的 Action Preference 是動作機率（softmax）；DQN 的是 Q 值。兩者不可互換，也不可直接比較數值。
 _Avoid_: probability（當指 DQN 時）, score, attention
 
+**NDA**:
+非線性動力分析（Nonlinear Dynamic Analysis）。啟用時（Run 名稱含 `doNDA`），每個 Design Step 除了規範檢核，
+還以 GraphLSTM 模擬器預測結構在 MCE 地震歷時下的反應，檢核平均與峰值層間位移角及塑鉸，並把這些反應納入特徵與獎勵。
+模擬器 checkpoint 見 `NonlinearDynamicAnalysisSimulator/README.md`。
+_Avoid_: dynamic check, 時歷分析
+
 ### 訓練紀錄
 
 **Run**:

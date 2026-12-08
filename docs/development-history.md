@@ -1,0 +1,113 @@
+# 開發歷程與關鍵 Run
+
+記錄本專案從接手至今的開發脈絡，以及各階段被 manuscript、碩論引用或值得保留的關鍵 Run，
+讓之後的人能從論文中的數字找回對應的 Run，並理解每個設計決定的來由。
+
+`Results/` 被 `.gitignore` 排除，Run 本身不在 repo 裡；這份文件只記錄路徑與引用值。
+用語（Run、Testing Geometry、NDA 等）見 [CONTEXT.md](../CONTEXT.md)。
+
+## 開發脈絡
+
+下列各階段依時間排列。「資料夾」皆相對於 `Results/`。commit 只標得出明確對應者。
+
+### 1. 前任開發者 Tony 的版本
+
+- 斷面池：梁、柱各 9 種（`Structure/sections.py` 的第 1–9 種）。
+- 結構分析：PISA3D。
+- 修正部分參數後的紀錄存於 `AdjustedSections/`，其最佳結果被 Tony 的碩論引用（見下方 #1、#2）。
+- Tony 時期的程式碼不在本 repo 的 git 歷史中；第一個 commit `d2d2feb`（2024-03-02）已是接手後的版本。
+
+### 2. 接手後修正 bug，表現變差
+
+- `Structure/check.py` 的強柱弱梁檢核原本為
+  `reduced_stress = np.minimum(Puc/Ag, 0.3*YIELDING_STRESS)`。
+  這個 0.3 上限是為了減少模型因此檢核而失敗所加，沒有規範依據（原註解亦寫明「0.3我自己訂的」）。
+  修正為 `reduced_stress = torch.abs(Puc / Ag)`。修正早於 git 歷史，`d2d2feb` 已是修正後的版本。
+- 修正後模型表現變差，因此嘗試了多種方法：
+  - `NewStrategy/`：改變降級斷面的策略，處理 local minimum（`d2d2feb`、`07714b2`，2024-03）。
+  - `AdjustedMoreSections_MaterialReward/`：以材料用量為獎勵。
+  - `AdjustedMoreSections_NewReward/`：其他獎勵設計。
+
+### 3. 擴充斷面池、參考 Hayashi & Ohsaki，表現回升
+
+- 斷面池擴充為梁、柱各 15 種：`Structure/sections.py` 定義第 1–9 種，並以 `from Structure.sections_more import *` 匯入 `Structure/sections_more.py` 的第 10–15 種。之後的紀錄都在 `AdjustedMoreSections/` 底下。
+- 參考 Hayashi & Ohsaki (2022)，在程式中加入其模型架構與方法作為選項（`32ec9a2`，2024-08-06；程式中稱為「Japan」，如 `JapanDeepQAgent`）：
+
+  > Kazuki Hayashi, Makoto Ohsaki (2022). Graph-based reinforcement learning for discrete cross-section optimization of planar steel frames. *Advanced Engineering Informatics*, 51, 101512. ISSN 1474-0346. DOI: [10.1016/j.aei.2021.101512](https://doi.org/10.1016/j.aei.2021.101512)
+
+- 本團隊自己的模型（Run 名稱中的 `TaiModifiedModel`，Tai 指台灣團隊，相對於日本研究者的模型）在 `077f906`（2024-10-07）於 `RL/model.py` 移除 BatchNorm 層、Q-network 只保留一層 linear 後，表現顯著回升。
+
+### 4. 逐步放寬結構形狀
+
+確定斷面池後，依序在三種形狀上確認訓練表現（定義見 `RL/environment.py` 的 `structure_shape`）：
+
+| 形狀 | 資料夾 | 跨數 | 跨距 | 層數 |
+|---|---|---|---|---|
+| `fixed` | `AdjustedMoreSections/FixedShape/` | 3×3 | 固定（7/11/14 m、12/8/10 m） | 3 |
+| `small_random` | `AdjustedMoreSections/SmallRandomShape/` | 2–4 | 5–14 m | 2–4 |
+| `random` | `AdjustedMoreSections/RandomShape/` | 2–6 | 6–8 m | 見程式 |
+
+`random` 才是真正要的設計空間。RandomShape 在 PISA 上訓練得起來的里程碑見下方 #3、#4（`RandomShape/PISA/`）。
+
+### 5. 結構分析軟體從 PISA 換成 OpenSees
+
+PISA 只能在 Windows 上執行，模型訓練無法搬到 Linux server，大幅限制了迭代速度，因此改用 OpenSees（`opensees.py` 最早於 `2e5b127` 加入）。紀錄在 `RandomShape/OpenSees/`（靜力分析）。
+
+### 6. 靜力分析換成反應譜分析
+
+為貼近實務做法，改以反應譜分析（CQC）進行設計檢核（`a2bfcb7`，2025-03-31）。紀錄在 `RandomShape/OpenSees_RSA/`。manuscript 引用的結果見下方 #5、#6。
+
+### 7. 更換 RL 演算法：DDQN → PPO → OC
+
+- DDQN：`RandomShape/OpenSees_RSA/DQN_Experiment_Jack/`（#7、#8）
+- PPO：`20b2adc`（2026-02-20）起（#9、#10）
+- Option-Critic（OC）：`564aca0`（2026-04-07）起（#11、#12）
+
+## 關鍵 Run
+
+每個階段都成對比較「不做 NDA」與「做 NDA（doNDA）」。材料量與時間為**論文引用值**，照原始紀錄抄錄，未從 Run 檔案重算。
+
+| # | 階段 | 出處 | NDA | 模擬器（`trained_GraphLSTM/`） | 測試材料量 (m³) | 推論材料量 (m³) | 訓練時間 |
+|---|---|---|---|---|---|---|---|
+| 1 | 1. Tony | Tony 碩論 | — | — | 20.08 ¹ | — | 4 hr |
+| 2 | 1. Tony | Tony 碩論 | ✓ | `2023_03_26__10_35_37` ² | 21.33 ¹ | — | 5.5 hr |
+| 3 | 4. PISA | 里程碑（未引用） | — | — | 63.22 | — | 383 hr |
+| 4 | 4. PISA | 里程碑（未引用） | ✓ | `2024_11_07__07_17_12` | 66.48 | — | 227 hr |
+| 5 | 6. OpenSees_RSA | GraphRL manuscript | — | — | 74.94 | 42.73 | 55 hr |
+| 6 | 6. OpenSees_RSA | GraphRL manuscript | ✓ | `2025_05_19__22_59_28` | 66.05 | 37.21 | 99 hr |
+| 7 | 7. DDQN | 碩論 | — | — | 74.49 | — | 57.5 hr |
+| 8 | 7. DDQN | 碩論 | ✓ | `2025_05_19__22_59_28` | 66.73 | — | 107.1 hr |
+| 9 | 7. PPO | 碩論 | — | — | 74.14 ³ | — | 20.5 hr |
+| 10 | 7. PPO | 碩論 | ✓ | `2025_05_19__22_59_28` | 61.01 ³ | — | 38.5 hr |
+| 11 | 7. OC | 碩論 | — | — | 58.63 | — | 65.6 hr |
+| 12 | 7. OC | 碩論 | ✓ | `2025_05_19__22_59_28` | 46.82 | — | 68.7 hr |
+
+- 測試材料量：#3–#12 為 Testing Geometry（4×4 跨、6 層、6/8 m）；推論材料量為 3×3 跨、5 層、7/7 m 的結構。
+- 訓練時間：#1–#2 為訓練 300 + 測試 60 回合，其餘為訓練 1000 + 測試 200 回合。
+- ¹ #1、#2 的測試結構是 3×3 跨、5 層、6/8 m，**不是** Testing Geometry，不可與其他列直接比較。
+- ² 這個模擬器 checkpoint 已不存在（見 [模擬器 README](../NonlinearDynamicAnalysisSimulator/README.md)）。
+- ³ PPO 最終設計的 Story Level Sections：
+  - #9：`[6, 6, 5, 3, 0, 0, 6, 6, 6, 3, 0, 0, 4, 4, 2, 1, 0, 0, 5, 4, 3, 3, 0, 0]`
+  - #10：`[6, 6, 6, 3, 3, 3, 6, 6, 6, 4, 4, 4, 6, 6, 6, 5, 5, 5, 6, 6, 6, 5, 5, 5]`
+- 不做 NDA 的 Run 不使用模擬器。#1 的訓練參數雖記有 `2023_03_26__10_35_37`，但未啟用 NDA。
+
+### 完整路徑
+
+1. `AdjustedSections/2023_05_06__10_26_07__3d_storyLevel_random_shape_addYfeature_epoch_300_buffer_3000_batch_size_256_gamma_099`
+2. `AdjustedSections/2023_05_06__14_31_48__3d_storyLevel_random_shape_doNDA_addYfeature_epoch_300_buffer_3000_batch_size_256_gamma_099`
+3. `AdjustedMoreSections/RandomShape/PISA/2024_10_21__TaiModifiedModel_MatReward_ResFeatures_LinearDecay010_Buffer10000_Batch256_Epoch1000`
+4. `AdjustedMoreSections/RandomShape/PISA/2025_02_20__TaiModifiedModel_MatReward_doNDA_StaResFeatures_LinearDecay010_Buffer10000_Batch256_Epoch1000`
+5. `AdjustedMoreSections/RandomShape/OpenSees_RSA/2025_06_05__21_45_28__TaiModifiedModel_MatReward_StaResFeatures_SoftUpdate_LinearDecay010_Buffer10000_Batch256_Epoch1000`
+6. `AdjustedMoreSections/RandomShape/OpenSees_RSA/2025_06_11__22_23_53__TaiModifiedModel_MatReward_StaResFeatures_SoftUpdate_doNDA_LinearDecay010_Buffer10000_Batch256_Epoch1000`
+7. `AdjustedMoreSections/RandomShape/OpenSees_RSA/DQN_Experiment_Jack/2026_01_05__11_59_47__DouDQN_MatReward_SoftUpdate_LinearDecay010_Buffer10000_Batch256_Epoch1000`
+8. `AdjustedMoreSections/RandomShape/OpenSees_RSA/DQN_Experiment_Jack/2026_02_01__23_28_10__DouDQN_MatReward_SoftUpdate_DoNDA_LinearDecay010_Buffer10000_Batch256_Epoch1000`
+9. `AdjustedMoreSections/RandomShape/OpenSees_RSA/2026_03_10__13_19_18__PPO_MatReward_UseGAE095_LR5e-4_ActLossCoef10_CriLossCoef001_EntroWei01to001_OptimEpoch5_Episode1000`
+10. `AdjustedMoreSections/RandomShape/OpenSees_RSA/2026_03_17__17_12_00__PPO_MatReward_doNDA_UseGAE095_LR5e-4_ActLossCoef10_CriLossCoef001_EntroWei01to001_OptimEpoch5_Episode1000`
+11. `AdjustedMoreSections/RandomShape/OpenSees_RSA/2026_06_08__09_21_19__OC_LR5eN4_LossCoef_OCA10_C001_B1H0Reg0Tar05_GJSD0_OptNum2_OptimEpo1_SyncFreq10_LinDecay01_Episode1000`
+12. `AdjustedMoreSections/RandomShape/OpenSees_RSA/2026_06_11__09_40_07__OC_doNDA_LR5eN4_LossCoef_OCA10_C001_B1H0Reg0Tar05_GJSD0_OptNum2_OptimEpo1_SyncFreq10_LinDecay01_Episode1000`
+
+#5–#12 在 checkpoint index 中標有 1 顆星與出處（`tools/checkpoint_index/annotations.json`）。
+
+## 已知問題
+
+`Structure/sections.py` 開頭註解列的第 10–15 種斷面與 `sections_more.py` 實際定義的不一致（例如註解寫梁 `(10) 500x350x16x40`，實際為 `B450x300x18x36`），追蹤於 [#6](https://github.com/JackLi0711/GraphRL-StoryLevel/issues/6)。

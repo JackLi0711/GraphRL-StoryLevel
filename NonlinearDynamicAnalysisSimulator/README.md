@@ -8,11 +8,14 @@
 
 | checkpoint | 訓練資料集 | data_num | 用途 |
 |---|---|---|---|
-| `2024_11_07__07_17_12` | `..._MCE_0001-2000`、`..._MCE_2001-3000` | 3000 | 程式未引用 |
+| `2023_03_26__10_35_37` | — | — | 已不存在；Tony 版本的 doNDA Run 所用 |
+| `2024_11_07__07_17_12` | `..._MCE_0001-2000`、`..._MCE_2001-3000` | 3000 | PISA 階段的 doNDA Run 所用（程式已不再引用） |
 | `2025_04_23__13_18_19` | `..._MCE_OpenSees_0001-2000`、`..._MCE_OpenSees_2001-3000` | 2000 | 僅出現在註解掉的路徑 |
 | `2025_05_19__22_59_28` | `..._MCE_OpenSees_0001-2000`、`..._MCE_OpenSees_2001-3000` | 3000 | **目前預設**（`train_PPO.py`、`get_scores_in_different_geometries.py`、`analyze_seismic_behavior.py`） |
 
-資料集全名的共同前綴是 `Nonlinear_Dynamic_Analysis_WorldGM_TaiwanAdjustedMoreSection_MoreYFeature`。三個 checkpoint 的模型與訓練超參數相同（`target=acc_vel_disp_My_Mz_Sy_Sz`、300 epoch、seed 731），差別只在資料集與 `data_num`。
+各 checkpoint 被哪些關鍵 Run 使用，見 [開發歷程與關鍵 Run](../docs/development-history.md)。
+
+資料集全名的共同前綴是 `Nonlinear_Dynamic_Analysis_WorldGM_TaiwanAdjustedMoreSection_MoreYFeature`。現存三個 checkpoint 的模型與訓練超參數相同（`target=acc_vel_disp_My_Mz_Sy_Sz`、300 epoch、seed 731），差別只在資料集與 `data_num`。
 
 完整設定以各 checkpoint 內的檔案為準，這裡不重抄：
 
