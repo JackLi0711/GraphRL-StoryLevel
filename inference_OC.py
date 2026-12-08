@@ -13,7 +13,7 @@ sys.path.append("RL/")
 sys.path.append("Visualization/")
 sys.path.append("NonlinearDynamicAnalysisSimulator/")
 
-from RL import environment, agent_OC_m4
+from RL import environment, agent_OC
 from Visualization import plot, visualize
 from NonlinearDynamicAnalysisSimulator import load_simulator
 
@@ -144,7 +144,7 @@ def main(args):
         "pretrained_model_path": args.trained_model_path,
         "device": device,
     }
-    agent_model = agent_OC_m4.OptionCriticAgent(**_agent_kwargs)
+    agent_model = agent_OC.OptionCriticAgent(**_agent_kwargs)
 
     # Environment
     _env_kwargs = {

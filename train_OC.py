@@ -15,8 +15,8 @@ sys.path.append("Structure/")
 sys.path.append("Visualization")
 sys.path.append("NonlinearDynamicAnalysisSimulator/")
 
-from RL import agent_OC_m4, environment, record
-from Visualization import plot, plot_PPO, plot_OC_m4
+from RL import agent_OC, environment, record
+from Visualization import plot, plot_PPO, plot_OC
 from NonlinearDynamicAnalysisSimulator import load_simulator
 
 
@@ -216,7 +216,7 @@ def main(args):
 		"pretrained_model_path": None,
 		"device": device, 
 	}
-	agent_model = agent_OC_m4.OptionCriticAgent(**_agent_kwargs)
+	agent_model = agent_OC.OptionCriticAgent(**_agent_kwargs)
 
     # Environment
 	_env_kwargs = {
@@ -270,7 +270,7 @@ def main(args):
 		"test_episode_num": args.test_episode_num,
 		"logger": logger,
 	}
-	agent_OC_m4.train(**_train_kwargs)
+	agent_OC.train(**_train_kwargs)
 	logger.critical(f"Minimum Material Usage: {np.min(rec.testing_record['final_volume']):.3f} m3, Story Level Sections: {rec.testing_record['final_design'][np.argmin(rec.testing_record['final_volume'])]}")
 	logger.critical(f"Highest Score: {np.max(rec.testing_record['score']):.3f}, Story Level Sections: {rec.testing_record['final_design'][np.argmax(rec.testing_record['score'])]}")
 
@@ -288,14 +288,14 @@ def main(args):
 	plot_PPO.plot_grad_norm(rec.grad_norms, args.ckpt_dir)
 	plot_PPO.plot_param_change(rec.param_changes, args.ckpt_dir)
 
-	plot_OC_m4.plot_testing_behaviors(rec, env._testing_structure.story_num, args.ckpt_dir)
-	plot_OC_m4.plot_advantage(rec.advantages, "advantage", args.ckpt_dir)
-	plot_OC_m4.plot_advantage(rec.beta_advantages, "advantage_beta", args.ckpt_dir)
-	plot_OC_m4.plot_entropy(rec.entropies, "entropy", args.ckpt_dir)
-	plot_OC_m4.plot_gjsd(rec.gen_js_divergences, args.option_num, args.ckpt_dir)
-	plot_OC_m4.plot_gjsd_return(rec.gen_js_divergences["test"], rec.testing_record["score"], args.test_frequency, args.option_num, args.ckpt_dir)
-	plot_OC_m4.plot_option_usage(rec.option_indices["train"], rec.option_rollout_lengths["train"], args.option_num, "train", args.ckpt_dir)
-	plot_OC_m4.plot_option_usage(rec.option_indices["test"], rec.option_rollout_lengths["test"], args.option_num, "test", args.ckpt_dir)
+	plot_OC.plot_testing_behaviors(rec, env._testing_structure.story_num, args.ckpt_dir)
+	plot_OC.plot_advantage(rec.advantages, "advantage", args.ckpt_dir)
+	plot_OC.plot_advantage(rec.beta_advantages, "advantage_beta", args.ckpt_dir)
+	plot_OC.plot_entropy(rec.entropies, "entropy", args.ckpt_dir)
+	plot_OC.plot_gjsd(rec.gen_js_divergences, args.option_num, args.ckpt_dir)
+	plot_OC.plot_gjsd_return(rec.gen_js_divergences["test"], rec.testing_record["score"], args.test_frequency, args.option_num, args.ckpt_dir)
+	plot_OC.plot_option_usage(rec.option_indices["train"], rec.option_rollout_lengths["train"], args.option_num, "train", args.ckpt_dir)
+	plot_OC.plot_option_usage(rec.option_indices["test"], rec.option_rollout_lengths["test"], args.option_num, "test", args.ckpt_dir)
 	
 	for name in ["train", "test"]:
 		option_indices = rec.option_indices[name] 
@@ -307,10 +307,10 @@ def main(args):
 			frequency = args.test_frequency
 			option_betas = rec.all_betas[name]
 			option_values = rec.all_values[name]
-		plot_OC_m4.plot_option_duration(option_indices, args.option_num, frequency, name, args.ckpt_dir)
-		plot_OC_m4.plot_option_beta(option_betas, option_indices, args.option_num, frequency, name, args.ckpt_dir)
+		plot_OC.plot_option_duration(option_indices, args.option_num, frequency, name, args.ckpt_dir)
+		plot_OC.plot_option_beta(option_betas, option_indices, args.option_num, frequency, name, args.ckpt_dir)
 		if args.option_num > 1:
-			plot_OC_m4.plot_option_margin(option_values, frequency, name, args.ckpt_dir)
+			plot_OC.plot_option_margin(option_values, frequency, name, args.ckpt_dir)
 
 
 
