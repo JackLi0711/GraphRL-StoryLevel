@@ -50,6 +50,12 @@ Tony 由 2D 到 3D、由固定形狀到隨機形狀逐步推進，最後才改�
 
   > Kazuki Hayashi, Makoto Ohsaki (2022). Graph-based reinforcement learning for discrete cross-section optimization of planar steel frames. *Advanced Engineering Informatics*, 51, 101512. ISSN 1474-0346. DOI: [10.1016/j.aei.2021.101512](https://doi.org/10.1016/j.aei.2021.101512)
 
+- 原始程式 fork 於 [JackLi0711/GraphRL-2DFrame](https://github.com/JackLi0711/GraphRL-2DFrame)（上游 [kazukihayashi/Graph_RL_Frame](https://github.com/kazukihayashi/Graph_RL_Frame)，本機為 `D:\GraphRL_Frame_GitHub`）。
+  在其 2D 平面構架環境上，把各項設定逐一由 Japan 換成 Taiwan 做對照（自 2024-04 起）：
+  斷面池（`--section_type`：`Japan`／`Taiwan_OldSections`／`Taiwan_AdjustedMoreSections`）、強柱弱梁檢核（`--code_type`）、
+  loss 計算（`--loss_type`）、獎勵（Original／Volume）與超參數（如 buffer 1000 vs 3000、batch 32 vs 256）。
+  各實驗的 checkpoint 在該 repo 的 `result/`（被 `.gitignore` 排除，只在本機），資料夾名稱即所用設定的組合，
+  例如 `Dec_JapanSection_OriginalReward_JapanLoss_JapanCOF_JapanHyperparameters_Episode5000_v100`；`result/Paper_Result/` 是作者隨上游程式附上的訓練模型（`trained_model_FrameEnv_dec`／`_inc`，與上游 `f33f1a7` 的檔案相同）。
 - 本團隊自己的模型（Run 名稱中的 `TaiModifiedModel`，Tai 指台灣團隊，相對於日本研究者的模型）在 `077f906`（2024-10-07）於 `RL/model.py` 移除 BatchNorm 層、Q-network 只保留一層 linear 後，表現顯著回升。
 
 ### 4. 逐步放寬結構形狀
