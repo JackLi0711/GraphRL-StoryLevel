@@ -190,3 +190,6 @@ tools/checkpoint_index/tests/node_modules/
 
 # rollout demo
 tools/rollout_demo/tests/node_modules/
+
+# local scratch (review records, drafts)
+.scratch/
