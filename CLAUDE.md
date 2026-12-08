@@ -27,6 +27,7 @@
 ## 慣例
 
 - 全程繁體中文（台灣用語）；程式識別名、檔名、指令與 `CONTEXT.md` 的英文術語（Run、Testing Point、Saving Ratio、Rollout、Design Step…）照原樣。
+- Commit message 的標題與內文也用繁體中文；識別名、檔名、指令、issue 編號照原樣。
 - Commit trailer 必含 `Co-Authored-By: Claude <模型> <noreply@anthropic.com>`，`<模型>` 如實填當下使用的模型。
 - `Results/` 不進 git。Run 的身分就是它的路徑（ADR-0002）；既有 Run 目錄中的檔案一律不改、不改名。
 - 被引用的關鍵 Run 在 issue／PR 裡寫成「Run 11」，不寫「#11」——GitHub 會把 `#11` 連到同號的 issue。
