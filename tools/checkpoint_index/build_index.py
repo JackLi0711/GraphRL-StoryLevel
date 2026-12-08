@@ -333,7 +333,7 @@ def load_annotations(runs) -> dict:
     return data
 
 
-VIEWER_TEMPLATE = Path(__file__).resolve().parent / "viewer_template.html"
+VIEWER_TEMPLATE = Path(__file__).resolve().parent / "template.html"
 
 
 def viewer_to_repo_root(viewer_dir: Path) -> str:

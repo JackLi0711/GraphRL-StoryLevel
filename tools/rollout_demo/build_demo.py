@@ -1,5 +1,5 @@
 """
-Inline every Rollout JSON document into the page template, producing one self-contained rollout_demo.html.
+Inline every Rollout JSON document into the page template, producing one self-contained index.html.
 
 Usage (repo root; no training environment needed):
     python tools/rollout_demo/build_demo.py
@@ -37,7 +37,7 @@ def render(rollouts: list, template: str) -> str:
 def main() -> None:
     parser = ArgumentParser(description=__doc__.strip().splitlines()[0])
     parser.add_argument("--data_dir", type=Path, default=TOOL_DIR / "data")
-    parser.add_argument("--out", type=Path, default=TOOL_DIR / "rollout_demo.html")
+    parser.add_argument("--out", type=Path, default=TOOL_DIR / "index.html")
     args = parser.parse_args()
     rollouts = load_rollouts(args.data_dir)
     args.out.write_text(render(rollouts, TEMPLATE.read_text(encoding="utf-8")), encoding="utf-8")

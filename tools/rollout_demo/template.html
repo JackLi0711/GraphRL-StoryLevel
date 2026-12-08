@@ -547,7 +547,7 @@ function init() {
   // a focused button must not also "click" on Space after we toggled on keydown
   document.addEventListener("keyup", e => { if ((e.key === " " || e.code === "Space") && e.target && e.target.tagName === "BUTTON") e.preventDefault(); });
   if (!ROLLOUTS.length) { $("status").textContent = "No Rollouts embedded — run tools/rollout_demo/build_demo.py."; return; }
-  // optional deep link, e.g. rollout_demo.html#run=PPO&step=40
+  // optional deep link, e.g. index.html#run=PPO&step=40
   const params = new URLSearchParams(location.hash.slice(1));
   const runIdx = ROLLOUTS.findIndex(r => r.run.algorithm === params.get("run"));
   if (runIdx >= 0) state.run = runIdx;
