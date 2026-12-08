@@ -17,6 +17,23 @@
 - 修正部分參數後的紀錄存於 `AdjustedSections/`，其最佳結果被 Tony 的碩論引用（見下方 #1、#2）。
 - Tony 時期的程式碼不在本 repo 的 git 歷史中；第一個 commit `d2d2feb`（2024-03-02）已是接手後的版本。
 
+Tony 由 2D 到 3D、由固定形狀到隨機形狀逐步推進，最後才改為樓層級（story-level）設計。
+下表的 Run 名稱取自當時的 `ckpt_dir`（`Results/` 底下）；除最後兩列（即 `AdjustedSections/` 的 #1、#2）外，資料夾皆已不在本機，只留下訓練參數與訓練時間。
+
+| 階段 | Run | 回合（訓練 + 測試） | 訓練時間 | 與其他列不同的參數 |
+|---|---|---|---|---|
+| 2D Fixed | `2023_02_06__23_16_14__fix_shape_300_epoch_buffer_3000_batch_size_256` | 200 + 200 ¹ | 19 hr | `num_epoch=300`、`batch_size=256`、`test_frequency=1` |
+| 2D Random | `2023_02_08__07_54_37__random_shape_500_epoch_buffer_3000_batch_size_256` | 500 + 100 | 35.5 hr | `num_epoch=500`、`batch_size=256` |
+| 3D Fixed | `2023_03_05__22_56_53__3d_fixed_shape_epoch_200_buffer_3000_batch_size_192_gamma_099` | 200 + 40 | 37.5 hr | `num_epoch=200`、`batch_size=192`、`structure_shape='fixed'` |
+| 3D Small random | `2023_03_11__21_37_52__3d_small_random_shape_epoch_300_buffer_3000_batch_size_192_gamma_099` | 500 + 100 ¹ | 79.5 hr | `num_epoch=300`、`batch_size=192`、`structure_shape='small_random'`、接續 `2023_03_10__20_42_54__3d_small_random_shape_…` 的 checkpoint 訓練（`pretrained_ckpt_dir`） |
+| 3D Random | `2023_03_31__15_56_39__3d_random_shape_addYfeature_epoch_300_buffer_3000_batch_size_256_gamma_099` | 300 + 60 | 63.5 hr | `num_epoch=300`、`batch_size=256`、`structure_shape='random'`、`add_structure_geometry=True` |
+| 3D Random（story-level） | `2023_05_06__10_26_07__3d_storyLevel_random_shape_…`（#1） | 300 + 60 | 4 hr | 同上，另 `add_experience_frequency=1`、`ground_motion_number=11` |
+| 3D Random（story-level, doNDA） | `2023_05_06__14_31_48__3d_storyLevel_random_shape_doNDA_…`（#2） | 300 + 60 | 5.5 hr | 同上，另 `do_nonlinear_dynamic_analysis=True` |
+
+- 各列共同參數：`buffer_size=3000`、`hidden_dim=100`、`lr=1e-05`、`num_layers=3`、`synchronize_steps=50`、`update_frequency=1`；除最後兩列外 `add_experience_frequency=5`；3D 各列 `gamma=0.99`；除 2D Fixed 外 `test_frequency=5`。
+- 3D Random 起的參數都記有 `graph_lstm_dir=…/2023_03_26__10_35_37`，但只有 doNDA 那列實際啟用 NDA。
+- ¹ 原始紀錄的回合數與 `num_epoch` 不一致（2D Fixed 記 200、參數為 300；3D Small random 記 500、參數為 300），照原樣保留。
+
 ### 2. 接手後修正 bug，表現變差
 
 - `Structure/check.py` 的強柱弱梁檢核原本為
