@@ -88,9 +88,9 @@ Run 皆在 `RandomShape/OpenSees_RSA/` 底下，對應關係由 Run 的訓練參
 | 0. DDQN | 2025-12-30 前 | `RL/agent_DQN.py`（Double Q-learning 自 `d2d2feb` 即有） | `TaiModifiedModel`（#3–#6）；`DQN_Experiment_Jack/` 的 `DouDQN`（#7、#8） |
 | 1. Dueling DDQN | 2025-12-30 前 | `--model_type Dueling`，首次 commit 於 `20b2adc`（2026-02-20） | `DQN_Experiment_Jack/` 的 `DuelDouDQN`（2026-01-13、01-17、02-14） |
 | 2／3a. PPO（discrete actor-critic：π(a\|s)、V(s)） | 2026-03-17 | `RL/agent_PPO.py`，`20b2adc`（2026-02-20）、推論 `c29c5f8`（2026-03-17） | 2026-02-03 起的 PPO Run；#9、#10 |
-| 3b. 多個 intra-option policy：π_ω(a\|s) | 2026-04-07 | `RL/agent_OC.py`，`564aca0`（2026-04-07）、`37fcb55`（2026-05-02） | 2026-03-31 至 04-22，共 13 個 |
-| 3c. Option-value critic：Q_Ω(s,ω) | 2026-05-06 | `RL/agent_OC_m3.py`，`d9e4c02`（2026-05-08） | 2026-04-29 至 05-06，共 4 個 |
-| 3d. Termination function：β_ω(s) | 2026-06-04 | `RL/agent_OC_m4.py`，`f6dfd35`（2026-07-27） | 2026-05-15 至 06-11，共 12 個；#11、#12 |
+| 3b. 多個 intra-option policy：π_ω(a\|s) | 2026-04-07 | `RL/agent_OC.py`（舊版，已於 issue #8 退役；與現行同名檔不同），`564aca0`（2026-04-07）、`37fcb55`（2026-05-02） | 2026-03-31 至 04-22，共 13 個 |
+| 3c. Option-value critic：Q_Ω(s,ω) | 2026-05-06 | `RL/agent_OC_m3.py`（已於 issue #8 退役），`d9e4c02`（2026-05-08） | 2026-04-29 至 05-06，共 4 個 |
+| 3d. Termination function：β_ω(s) | 2026-06-04 | `RL/agent_OC_m4.py`（issue #8 起改名為 `RL/agent_OC.py`），`f6dfd35`（2026-07-27） | 2026-05-15 至 06-11，共 12 個；#11、#12 |
 
 - 3b 的 option 為隨機均勻選取、不學習，測試時逐一測每個 option；3c 起以 ε-greedy 依 Q_Ω 選 option，測試學到的 option 策略；3d 再加上學習的 β 決定何時切換 option。
 - commit 常晚於實際使用（3d 晚 1–2 個月），commit 只是當時程式的快照，不等於各 Run 執行的版本（#11、#12 見註腳 ⁴）。
@@ -122,7 +122,7 @@ Run 皆在 `RandomShape/OpenSees_RSA/` 底下，對應關係由 Run 的訓練參
 - ³ PPO 最終設計的 Story Level Sections：
   - #9：`[6, 6, 5, 3, 0, 0, 6, 6, 6, 3, 0, 0, 4, 4, 2, 1, 0, 0, 5, 4, 3, 3, 0, 0]`
   - #10：`[6, 6, 6, 3, 3, 3, 6, 6, 6, 4, 4, 4, 6, 6, 6, 5, 5, 5, 6, 6, 6, 5, 5, 5]`
-- ⁴ #11、#12 由 `agent_OC_m4.py` 的較早工作版本訓練（β 正則化係數為 0，即名稱中的 `Reg0`；每個 option 各有一個 actor）；repo 中 commit 的 m4（`f6dfd35`，2026-07-27）已改為係數 1.0→0.01、actor 共用一層，無法完全重現這兩個 Run。
+- ⁴ #11、#12 由 3d（`agent_OC_m4.py`，issue #8 起改名為 `RL/agent_OC.py`）的較早工作版本訓練：β 正則化係數為 0（即名稱中的 `Reg0`）、`use_bias` 為 false，初始化方式也不同。權重以「每個 option 各一個 actor」的格式存放；在相同 `use_bias` 設定下，這與現行的「共用一層 actor」數學上等價，只是存放格式不同（現行程式無法直接載入，見 issue #14）。repo 中 commit 的版本（`f6dfd35`，2026-07-27）預設係數 1.0→0.01、`use_bias` 開啟，因此用預設設定無法重現這兩個 Run。
 - ⁵ #12 未跑完：`record.log` 停在第 996 個訓練 episode，沒有 `model_Episode1000.pt`。`testing_record.txt` 於事後補到 200 筆，原始 199 筆存為 `testing_record_original.txt`；補上的那筆不影響最佳值。
 - 不做 NDA 的 Run 不使用模擬器。#1 的訓練參數雖記有 `2023_03_26__10_35_37`，但未啟用 NDA。
 

@@ -8,7 +8,7 @@
 ## 環境與執行
 
 - Python 用 conda 環境 `pytorch`（唯一同時裝了 torch、torch_geometric、openseespy 的環境，已裝 pytest）；所有指令與測試的 cwd＝repo 根目錄。
-- 訓練：`train.py`（DQN）、`train_PPO.py`、`train_OC_m4.py`（OC）；推論：`inference.py`、`inference_PPO.py`、`inference_OC.py`。
+- 訓練：`train.py`（DQN）、`train_PPO.py`、`train_OC.py`（OC）；推論：`inference.py`、`inference_PPO.py`、`inference_OC.py`。
 - 測試（不跑 OpenSees、不讀 `Results/`）：
   - `python -m pytest tools/checkpoint_index/tests tools/rollout_demo/tests`
   - checkpoint index 與 Rollout 展示頁的 jsdom 測試：在各自的 `tests/` 底下 `npm test`
@@ -16,7 +16,7 @@
 
 ## 架構地圖
 
-- `RL/` — agent（`agent_DQN`／`agent_PPO`／`agent_OC*`）、環境（`environment.py`）、模型（`model.py`）、replay／rollout buffer、紀錄（`record.py`）、Rollout 產生器（`rollout.py`）。
+- `RL/` — agent（`agent_DQN`／`agent_PPO`／`agent_OC`）、環境（`environment.py`）、模型（`model.py`）、replay／rollout buffer、紀錄（`record.py`）、Rollout 產生器（`rollout.py`）。
 - `Structure/` — 結構模型、斷面表、OpenSees 分析（`opensees.py`）、規範檢核（`check.py`、NDA 用的 `check_nda.py`）。PISA 是早期的分析器，已由 OpenSees 取代。
 - `NonlinearDynamicAnalysisSimulator/` — GraphLSTM 模擬器與地震歷時；各 checkpoint 的訓練資料見該資料夾 README。
 - `Visualization/` — 各演算法的訓練曲線繪圖與設計過程視覺化。
@@ -50,10 +50,9 @@
 
 修掉一條就刪一條。
 
-- `RL/agent_OC.py`、`RL/agent_OC_m3.py` 目前跑不起來（舊 OC 呼叫不存在的方法；m3 解包模型輸出的數量不符）。退役見 #8。
 - `RL/new_strategy.py` 從 `check.get_response` 解包 3 個值，但它只回傳 2 個。
 - `inference.py` 不讀 Run 的訓練參數（`train_args.json`），改用自己的預設值。
-- OC 的既有 Run（m4，含 Run 11、Run 12）權重是舊格式（每個 option 各一個 actor），現行 OC 無法直接載入。修正見 #14。
+- OC 的既有 Run（含 Run 11、Run 12）權重是舊格式（每個 option 各一個 actor），現行 OC 無法直接載入。修正見 #14。
 
 ## Agent skills
 
