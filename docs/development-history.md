@@ -56,7 +56,7 @@ Tony 由 2D 到 3D、由固定形狀到隨機形狀逐步推進，最後才改�
   loss 計算（`--loss_type`）、獎勵（Original／Volume）與超參數（如 buffer 1000 vs 3000、batch 32 vs 256）。
   各實驗的 checkpoint 在該 repo 的 `result/`（被 `.gitignore` 排除，只在本機），資料夾名稱即所用設定的組合，
   例如 `Dec_JapanSection_OriginalReward_JapanLoss_JapanCOF_JapanHyperparameters_Episode5000_v100`；`result/Paper_Result/` 是作者隨上游程式附上的訓練模型（`trained_model_FrameEnv_dec`／`_inc`，與上游 `f33f1a7` 的檔案相同）。
-- 本團隊自己的模型（Run 名稱中的 `TaiModifiedModel`，Tai 指台灣團隊，相對於日本研究者的模型）在 `077f906`（2024-10-07）於 `RL/model.py` 移除 BatchNorm 層、Q-network 只保留一層 linear 後，表現顯著回升。
+- 本團隊自己的模型（Run 名稱中的 `TaiModifiedModel`，Tai 指台灣團隊，相對於日本研究者的模型；演算法為 Double DQN）在 `077f906`（2024-10-07）於 `RL/model.py` 移除 BatchNorm 層、Q-network 只保留一層 linear 後，表現顯著回升。
 
 ### 4. 逐步放寬結構形狀
 
@@ -80,7 +80,7 @@ PISA 只能在 Windows 上執行，模型訓練無法搬到 Linux server，大�
 
 ### 7. 更換 RL 演算法：DDQN → PPO → OC
 
-- DDQN：`RandomShape/OpenSees_RSA/DQN_Experiment_Jack/`（#7、#8）
+- DDQN（Double DQN）：自 `TaiModifiedModel`（#3–#6）起即使用；#7、#8 是之後在 `RandomShape/OpenSees_RSA/DQN_Experiment_Jack/` 的 DDQN 實驗（Run 名稱中的 `DouDQN`）。
 - PPO：`20b2adc`（2026-02-20）起（#9、#10）
 - Option-Critic（OC）：`564aca0`（2026-04-07）起（#11、#12）
 
