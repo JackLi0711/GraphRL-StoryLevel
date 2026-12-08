@@ -43,6 +43,11 @@ _Avoid_: probability（當指 DQN 時）, score, attention
 模擬器 checkpoint 見 `NonlinearDynamicAnalysisSimulator/README.md`。
 _Avoid_: dynamic check, 時歷分析
 
+**Testing Point**:
+訓練期間，每隔固定的訓練 episode 數，以 greedy 策略在 Testing Geometry 上進行的一次測試（一個 episode）。
+與 Rollout 不同：Testing Point 發生在訓練過程中。
+_Avoid_: test step, evaluation, 測試回合
+
 ### 訓練紀錄
 
 **Run**:
