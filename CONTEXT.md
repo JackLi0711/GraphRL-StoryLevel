@@ -40,7 +40,8 @@ _Avoid_: probability（當指 DQN 時）, score, attention
 **NDA**:
 非線性動力分析（Nonlinear Dynamic Analysis）。啟用時（Run 名稱含 `doNDA`），每個 Design Step 除了規範檢核，
 還以 GraphLSTM 模擬器預測結構在 MCE 地震歷時下的反應，檢核平均與峰值層間位移角及塑鉸，並把這些反應納入特徵與獎勵。
-模擬器 checkpoint 見 `NonlinearDynamicAnalysisSimulator/README.md`。
+地震為雙向輸入：FN（fault normal，台灣測站為 EW 分量）施加於 X 向、FP（fault parallel，NS 分量）施加於 Z 向。
+模擬器 checkpoint 與地震方向對應見 `NonlinearDynamicAnalysisSimulator/README.md`。
 _Avoid_: dynamic check, 時歷分析
 
 **Testing Point**:

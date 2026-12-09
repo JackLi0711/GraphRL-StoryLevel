@@ -81,3 +81,17 @@ D:\TimeHistoryAnalysis_regular\Results\<資料集資料夾>\<checkpoint 時間�
 | `TaiwanMoreSection_MCE` | `2023_12_05__19_09_23` | `acc_vel_disp_Mz_Sy` | 2000 | 15 種斷面，220 epoch，接續預訓練 |
 | `TaiwanAdjustedMoreSection_MCE` | `2024_01_12__14_48_26`、`2024_01_14__00_07_29` | `acc_vel_disp_Mz_Sy` | 2000、3000 | 15 種調整後斷面，尚無 `MoreYFeature` |
 | `TaiwanSection_MoreYFeature_DBE1000+MCE1000` | `2024_08_20__15_54_56`、`2024_08_20__16_51_02` | `acc_vel_disp_My_Mz_Sy_Sz` | 2000 | 首批 `MoreYFeature`；`neglect_beam_My_Sz` 分別為 False／True |
+
+## Ground motion
+
+雙向地震的方向對應（FN：fault normal，斷層垂直向；FP：fault parallel，斷層平行向）：
+
+| | 第一分量 | 第二分量 |
+|---|---|---|
+| GraphLSTM | `graph.ground_motion_1` → FN → X 向 → `graph.y[:, :, 0]` | `graph.ground_motion_2` → FP → Z 向 → `graph.y[:, :, 1]` |
+| GraphRL | EW → FN → X 向 | NS → FP → Z 向 |
+
+- 每筆地震是一個資料夾，內含 `<名稱>_FN.txt` 與 `<名稱>_FP.txt`（第 2 欄為加速度）。
+- **EW／NS → FN／FP**：台灣測站（TAP3）的原始紀錄在 `ground_motions/INMOST_TAP3_Records/`，欄位為 Time、U、N、E（gal）；轉成 `GroundMotions_INMOST_TAP3/RankXXX/` 時，E 分量存為 `_FN.txt`、N 分量存為 `_FP.txt`，數值乘 10（gal → mm/s²）。以 `Rank001` 核對：FN 與 E、FP 與 N 的相關係數皆為 1.0000，峰值比皆為 10。
+- **FN → X 向**：`load_simulator.py` 的 `_read_ground_motion_text_from_folder` 依 `os.listdir` 的順序把第一個檔當 `gm1`（前 10 欄，X 向）、第二個當 `gm2`（後 10 欄，Z 向）。程式沒有明寫 FN／FP，而是靠檔名排序 `_FN.txt` 在 `_FP.txt` 前面；新增地震資料時須維持這個命名。
+- `analyze_seismic_behavior.py` 也依此對應：`gm_X_name` 為 FN 檔、Z 向以 `replace("FN", "FP")` 取得，並把 `ground_motion_1`、`ground_motion_2` 分別加到 `graph.y[:, :, 0]`、`graph.y[:, :, 1]`。
