@@ -14,17 +14,17 @@ def plot_advantage(advantage_record: dict, save_dir=None, save=True):
         train_means[i] = advantages.mean()
         train_stds[i] = advantages.std()
     test_record = advantage_record["test"]
-    test_episode_num = len(test_record)
-    test_means = np.zeros(test_episode_num)
-    test_stds = np.zeros(test_episode_num)
-    for i in range(test_episode_num):
+    testing_point_num = len(test_record)
+    test_means = np.zeros(testing_point_num)
+    test_stds = np.zeros(testing_point_num)
+    for i in range(testing_point_num):
         advantages = np.array(test_record[i])
         test_means[i] = advantages.mean()
         test_stds[i] = advantages.std()
 
     plt.figure(figsize=(12, 6))
     train_episodes = np.arange(1, train_episode_num+1)
-    episode_per_test = train_episode_num / test_episode_num
+    episode_per_test = train_episode_num / testing_point_num
     test_episodes = np.arange(episode_per_test, train_episode_num+1, episode_per_test)
     plt.plot(train_episodes, train_means, label="training: mean", color="black", linestyle='--', linewidth=1)
     plt.fill_between(train_episodes, train_means-train_stds, train_means+train_stds, color="gray", alpha=0.3, label="training: mean ± std")
@@ -52,16 +52,16 @@ def plot_entropy(entropy_record: dict, save_dir=None, save=True):
         train_means[i] = np.array(train_record[i]).mean()
         train_stds[i] = np.array(train_record[i]).std()
     test_record = entropy_record["test"]
-    test_episode_num = len(test_record)
-    test_means = np.zeros(test_episode_num)
-    test_stds = np.zeros(test_episode_num)
-    for i in range(test_episode_num):
+    testing_point_num = len(test_record)
+    test_means = np.zeros(testing_point_num)
+    test_stds = np.zeros(testing_point_num)
+    for i in range(testing_point_num):
         test_means[i] = np.array(test_record[i]).mean()
         test_stds[i] = np.array(test_record[i]).std()
 
     plt.figure(figsize=(12, 6))
     train_episodes = np.arange(1, train_episode_num+1)
-    episode_per_test = train_episode_num / test_episode_num
+    episode_per_test = train_episode_num / testing_point_num
     test_episodes = np.arange(episode_per_test, train_episode_num+1, episode_per_test)
     plt.plot(train_episodes, train_means, label="training: mean", color="black", linestyle='--', linewidth=1)
     plt.fill_between(train_episodes, train_means-train_stds, train_means+train_stds, color="gray", alpha=0.3, label="training: mean ± std")

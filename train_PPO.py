@@ -15,7 +15,7 @@ sys.path.append("Structure/")
 sys.path.append("Visualization")
 sys.path.append("NonlinearDynamicAnalysisSimulator/")
 
-from RL import agent_PPO, environment, record
+from RL import agent_PPO, environment, training
 from Visualization import plot, plot_PPO
 from NonlinearDynamicAnalysisSimulator import load_simulator
 
@@ -82,7 +82,6 @@ def parse_args() -> Namespace:
 	parser.add_argument("--optimization_epoch", type=int, default=5)
 	parser.add_argument("--test_frequency", type=int, default=5)
 	parser.add_argument("--train_episode_num", type=int, default=1000)
-	parser.add_argument("--test_episode_num", type=int, default=1)
 	parser.add_argument("--random_seed", type=int, default=731)
 	
 	args = parser.parse_args()
@@ -208,30 +207,11 @@ def main(args):
 	}
 	env = environment.Environment(**_env_kwargs)
 
-	# Record
-	rec = record.Record(additional_info={
-		"returns": {"train": [], "test": []},  # shape: (episode_num, optimization_epoch, timestep_num)
-		"advantages": {"train": [], "test": []},  # shape: (episode_num, optimization_epoch, timestep_num)
-		"entropies": {"train": [], "test": []},  # shape: (episode_num, timestep_num)
-		"pred_values": [],  # shape: (episode_num, optimization_epoch, timestep_num)
-		"kl_divergences": [],  # shape: (episode_num, optimization_epoch)
-		"ratios": [],  # shape: (episode_num, optimization_epoch, timestep_num)
-		"losses": {"actor": [], "entropy": [], "critic": []},  # shape: (episode_num, optimization_epoch)
-		"grad_norms": {"gnn": [], "actor": [], "critic": []},  # shape: (episode_num, optimization_epoch)
-		"param_changes": {"gnn": [], "actor": [], "critic": []},  # shape: (episode_num)
-	})
-	
 	# Training
-	_train_kwargs = {
-		"agent": agent_model,
-		"env": env,
-		"rec": rec,
-		"train_episode_num": args.train_episode_num,
-		"test_frequency": args.test_frequency,
-		"test_episode_num": args.test_episode_num,
-		"logger": logger,
-	}
-	agent_PPO.train(**_train_kwargs)
+	adapter = agent_PPO.PPOAdapter(agent_model)
+	training_schedule = training.Schedule(num_episodes=args.train_episode_num, test_frequency=args.test_frequency)
+	rec = training.train(adapter, env, args.ckpt_dir, training_schedule, logger)
+	agent_records = adapter.records()  # returns, advantages, entropies, pred_values, kl_divergences, ratios, losses, grad_norms, param_changes
 
 	logger.critical(f"Minimum Material Usage: {np.min(rec.testing_record['final_volume']):.3f} m3, Story Level Sections: {rec.testing_record['final_design'][np.argmin(rec.testing_record['final_volume'])]}")
 	logger.critical(f"Highest Score: {np.max(rec.testing_record['score']):.3f}, Story Level Sections: {rec.testing_record['final_design'][np.argmax(rec.testing_record['score'])]}")
@@ -242,15 +222,15 @@ def main(args):
 	plot.plot_fail_reasons(rec.training_record["fail_reason"], rec.testing_record["fail_reason"], args.ckpt_dir)	
 	plot.plot_test_behaviors(rec, env, args.ckpt_dir)
 
-	plot_PPO.plot_advantage(rec.advantages, args.ckpt_dir)
-	plot_PPO.plot_entropy(rec.entropies, args.ckpt_dir)
-	plot_PPO.plot_explained_variance(rec.returns["train"], rec.pred_values, args.ckpt_dir)
-	plot_PPO.plot_kl_divergence(rec.kl_divergences, args.target_kl, "kl_divergence", args.ckpt_dir)
-	plot_PPO.plot_clip_fraction(rec.ratios, args.clip_eps, "clip_fraction", args.ckpt_dir)
-	for loss_type, loss_record in rec.losses.items():
+	plot_PPO.plot_advantage(agent_records["advantages"], args.ckpt_dir)
+	plot_PPO.plot_entropy(agent_records["entropies"], args.ckpt_dir)
+	plot_PPO.plot_explained_variance(agent_records["returns"]["train"], agent_records["pred_values"], args.ckpt_dir)
+	plot_PPO.plot_kl_divergence(agent_records["kl_divergences"], args.target_kl, "kl_divergence", args.ckpt_dir)
+	plot_PPO.plot_clip_fraction(agent_records["ratios"], args.clip_eps, "clip_fraction", args.ckpt_dir)
+	for loss_type, loss_record in agent_records["losses"].items():
 		plot_PPO.plot_loss(loss_record, loss_type, args.ckpt_dir)
-	plot_PPO.plot_grad_norm(rec.grad_norms, args.ckpt_dir)
-	plot_PPO.plot_param_change(rec.param_changes, args.ckpt_dir)
+	plot_PPO.plot_grad_norm(agent_records["grad_norms"], args.ckpt_dir)
+	plot_PPO.plot_param_change(agent_records["param_changes"], args.ckpt_dir)
 
 
 
