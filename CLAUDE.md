@@ -1,6 +1,6 @@
 # CLAUDE.md — GraphRL_StoryLevel
 
-以強化學習做 RC 建築的樓層斷面最佳化：以圖神經網路表示結構，agent 逐步縮減樓層斷面
+以強化學習做鋼構架的樓層斷面最佳化：以圖神經網路表示結構，agent 逐步縮減樓層斷面
 （Design Step），每步以 OpenSees 反應譜分析（可加 GraphLSTM 非線性動力分析，NDA）檢核，
 目標是節省材料量。演算法有 Double DQN（含 Dueling）、PPO、Option-Critic（OC）。
 開發脈絡與被 manuscript／碩論引用的關鍵 Run 見 `docs/development-history.md`。

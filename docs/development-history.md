@@ -15,7 +15,7 @@
 - 斷面池：梁、柱各 9 種（`Structure/sections.py` 的第 1–9 種）。
 - 結構分析：PISA3D。
 - 修正部分參數後的紀錄存於 `AdjustedSections/`，其最佳結果被 Tony 的碩論引用（見下方 #1、#2）。
-- Tony 時期的程式碼不在本 repo 的 git 歷史中；第一個 commit `d2d2feb`（2024-03-02）已是接手後的版本。
+- Tony 時期的程式碼在 [ton731/structure-section-optimization](https://github.com/ton731/structure-section-optimization)（private），不在本 repo 的 git 歷史中；第一個 commit `d2d2feb`（2024-03-02）已是接手後的版本。
 
 Tony 由 2D 到 3D、由固定形狀到隨機形狀逐步推進，最後才改為樓層級（story-level）設計。
 下表的 Run 名稱取自當時的 `ckpt_dir`（`Results/` 底下）；除最後兩列（即 `AdjustedSections/` 的 #1、#2）外，資料夾皆已不在本機，只留下訓練參數與訓練時間。
