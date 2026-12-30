@@ -26,6 +26,7 @@ D:\TimeHistoryAnalysis_regular\Results\<資料集資料夾>\<checkpoint 時間�
 | `2025_05_19__22_59_28` | `MoreYFeature_MCE_OpenSees` | 3000 | **目前預設**（`train_PPO.py`、`get_scores_in_different_geometries.py`、`analyze_seismic_behavior.py`） |
 
 - 資料量是整個資料集的大小，再依 7:2:1 切成訓練／驗證／測試。
+- `2024_11_07` 起的 checkpoint 都用 MCE（最大考量地震）資料集訓練：GraphRL 的使用情境需要涵蓋非線性行為，且地震後有殘餘位移的樣本原本太少，模型學不到；地震強度到 MCE，這兩類反應都會增加。詳見正本的「資料量的影響」。
 - 現存三個 checkpoint 的 `Models/model_Best.pt`、`training_args.json`、`norm_dict.json` 與來源逐位元相同（2026-12-29 以 md5 核對）。
 - 各 checkpoint 被哪些關鍵 Run 使用，見 [開發歷程與關鍵 Run](../docs/development-history.md)。
 
