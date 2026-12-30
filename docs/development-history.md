@@ -118,7 +118,7 @@ Run 皆在 `RandomShape/OpenSees_RSA/` 底下，對應關係由 Run 的訓練參
 - 測試：#3–#12 為 Testing Geometry（4×4 跨、6 層、6/8 m），所有 Testing Point 的初始材料量皆為 117.69 m³。推論：3×3 跨、5 層、7/7 m 的結構。
 - 訓練時間：#1–#2 為訓練 300 + 測試 60 回合，其餘為訓練 1000 + 測試 200 回合。
 - ¹ #1、#2 的值是 Tony 版本測試 episode 的累積分數（log 中的 `acculmulate_score`），不是節省材料量；測試結構是 3×3 跨、5 層、6/8 m，**不是** Testing Geometry，不可與其他列直接比較。
-- ² 這個模擬器 checkpoint 已不存在（見 [模擬器 README](../NonlinearDynamicAnalysisSimulator/README.md)）。
+- ² 這個模擬器 checkpoint 本機已沒有，但可從 GraphLSTM 公開 repo 的 git 歷史取回（見 [模擬器 README](../NonlinearDynamicAnalysisSimulator/README.md)）。
 - ³ PPO 最終設計的 Story Level Sections：
   - #9：`[6, 6, 5, 3, 0, 0, 6, 6, 6, 3, 0, 0, 4, 4, 2, 1, 0, 0, 5, 4, 3, 3, 0, 0]`
   - #10：`[6, 6, 6, 3, 3, 3, 6, 6, 6, 4, 4, 4, 6, 6, 6, 5, 5, 5, 6, 6, 6, 5, 5, 5]`

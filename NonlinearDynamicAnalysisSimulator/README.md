@@ -20,7 +20,7 @@ D:\TimeHistoryAnalysis_regular\Results\<資料集資料夾>\<checkpoint 時間�
 
 | checkpoint | 資料集資料夾 | 資料量 | 用途 |
 |---|---|---|---|
-| `2023_03_26__10_35_37` | — | — | 已不存在（`Results\` 也沒有）；Tony 版本的 doNDA Run 所用 |
+| `2023_03_26__10_35_37` | — | 2000 | Tony 版本的 doNDA Run 所用。本機沒有，但可從 GraphLSTM 公開 repo 的 git 歷史取回，見正本的「論文使用的 checkpoint」 |
 | `2024_11_07__07_17_12` | `MoreYFeature_MCE` | 3000 | PISA 階段的 doNDA Run 所用（程式已不再引用） |
 | `2025_04_23__13_18_19` | `MoreYFeature_MCE_OpenSees` | 2000 | 僅出現在註解掉的路徑 |
 | `2025_05_19__22_59_28` | `MoreYFeature_MCE_OpenSees` | 3000 | **目前預設**（`train_PPO.py`、`get_scores_in_different_geometries.py`、`analyze_seismic_behavior.py`） |
